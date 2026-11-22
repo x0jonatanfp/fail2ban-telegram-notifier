@@ -9,10 +9,10 @@ afterEach(async () => {
 });
 
 async function withServer(
-  responder: (url: string | undefined, response: ServerResponse) => void,
+  respond: (url: string | undefined, response: ServerResponse) => void,
 ): Promise<FakeServer> {
   const server = await startFakeServer((request, _body, response) => {
-    responder(request.url, response);
+    respond(request.url, response);
   });
   servers.push(server);
   return server;
