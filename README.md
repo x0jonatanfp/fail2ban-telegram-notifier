@@ -34,7 +34,7 @@
 
 ## Requirements
 
-- **Node.js >= 22.18.0** for development (it runs the TypeScript source directly using Node's built-in experimental TypeScript transform). The compiled artifact needs **Node.js >= 22**.
+- **Node.js >= 22.18.0** for development (it runs the TypeScript source directly using Node's built-in experimental TypeScript transform). The compiled artifact needs **Node.js >= 22**. Development tooling uses TypeScript 7.0.2 with the TypeScript 6 API for `typescript-eslint`.
 - A Telegram **bot token** (for the `direct` transport) or a running **[`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway)** (a local Telegram gateway).
 - **fail2ban** installed and writing to a log file (default `/var/log/fail2ban.log`).
 

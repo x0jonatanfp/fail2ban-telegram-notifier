@@ -32,7 +32,7 @@ Flow: `TailLogSource` → `NotifyFail2banEventsUseCase` → `NotifierPort` (chos
 | `pnpm start` | Runs `src/index.ts` once, without building. |
 | `pnpm build` | Self-contained bundle with esbuild in `dist/index.js`. |
 | `pnpm serve` | `node dist/index.js`. |
-| `pnpm typecheck` | `tsc --noEmit`. |
+| `pnpm typecheck` | `tsc --noEmit` (TypeScript 7.0.2; `typescript` provides the 6.0 API for `typescript-eslint`). |
 | `pnpm lint` | `eslint .`. |
 | `pnpm test` / `test:watch` / `test:coverage` | Vitest. |
 | `pnpm release` | `commit-and-tag-version` (version, CHANGELOG and tag). |
