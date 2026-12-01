@@ -1,8 +1,3 @@
-// Composition root (arquitectura hexagonal): es el ÚNICO lugar que conoce a la
-// vez `domain`, `application` e `infrastructure`. Valida la configuración,
-// construye los adaptadores según `TRANSPORT`/`COUNTER_BACKEND` y arranca los
-// casos de uso. Exporta `createRuntime` para poder montarlo en tests; solo se
-// auto-arranca cuando se ejecuta como programa principal.
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import type { AppConfig } from "./infrastructure/config/env.ts";
@@ -26,13 +21,6 @@ import { HandleCommandUseCase } from "./application/handle-command.ts";
 import { DailyResetScheduler } from "./application/daily-reset.ts";
 import { errText } from "./application/error-text.ts";
 
-/** Comandos y datos de callback que se registran en tg-gateway.
- *
- * Es el mismo conjunto que registraba el bot original y NO incluye /start ni
- * /help: en el gateway el registro es por coincidencia exacta y esos comandos
- * pueden pertenecer ya a otro servicio (p. ej. un agente con __default__);
- * registrarlos aquí se los robaría. En transporte `direct` sí se atienden,
- * porque los gestiona el poller del propio bot sin gateway de por medio. */
 export const GATEWAY_COMMANDS = [
   "/f2b",
   "/chat_id",
@@ -55,7 +43,6 @@ function createNotifier(config: AppConfig): NotifierPort {
       parseMode: config.parseMode,
     });
   }
-  // `direct`: validado en loadConfig (botToken obligatorio).
   return new DirectNotifier({
     token: config.botToken ?? "",
     apiBaseUrl: config.apiBaseUrl,
@@ -165,9 +152,6 @@ export function createRuntime(config: AppConfig): Runtime {
     resetCounter,
     logger,
     now: () => new Date(),
-    // En batch vacía el resumen pendiente ANTES del reinicio para que los
-    // bans de la última hora cuenten en el día que les toca; en `instant`
-    // `flush()` es no-op y el flujo no cambia.
     beforeReset: () => notifyEvents.flush(),
   });
 
@@ -196,9 +180,6 @@ export function createRuntime(config: AppConfig): Runtime {
       dailyReset.stop();
       await updateSource.stop();
       await eventSource.stop();
-      // Vacía el lote pendiente para que un SIGTERM normal no pierda hasta
-      // una ventana de eventos (un `kill -9` o corte de energía sí la pierde:
-      // el buffer es en memoria).
       await notifyEvents.flush();
       notifyEvents.stop();
       await close();
@@ -218,7 +199,6 @@ function isMainModule(): boolean {
 }
 
 async function main(): Promise<void> {
-  // Carga opcional de `.env` con la librería estándar de Node (sin dotenv).
   try {
     process.loadEnvFile();
   } catch {
@@ -258,8 +238,6 @@ async function main(): Promise<void> {
 }
 
 if (isMainModule()) {
-  // Un fallo al arrancar (p. ej. el puerto del webhook ocupado) es fatal: se
-  // registra con claridad y se sale con código 1, en vez de quedarse a medias.
   void main().catch((error: unknown) => {
     process.stderr.write(`Fallo al arrancar: ${errText(error)}\n`);
     process.exit(1);

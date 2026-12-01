@@ -1,8 +1,3 @@
-// Adaptador de configuración: lee y VALIDA las variables de entorno.
-//
-// Fail-fast: si algo es inválido se lanza `ConfigError` con el detalle y el
-// proceso no arranca (no queremos un bot a medias). Toda la configuración es
-// externa; nada del servidor del autor queda hardcodeado.
 import type { LogLevel } from "../../domain/ports/logger.ts";
 import type { MessageLang } from "../../domain/services/message-format.ts";
 
@@ -25,7 +20,6 @@ export interface AppConfig {
   threadId?: number;
   parseMode: string;
   messageLang: MessageLang;
-  /** Token del bot; obligatorio solo en `direct`. */
   botToken?: string;
   apiBaseUrl: string;
   pollTimeoutSec: number;
@@ -63,7 +57,6 @@ type Env = Record<string, string | undefined>;
 
 const LOG_LEVELS: readonly LogLevel[] = ["debug", "info", "warn", "error"];
 
-/** Lee, valida y agrega los errores para dar un mensaje único y claro. */
 class EnvReader {
   readonly errors: string[] = [];
 
@@ -168,7 +161,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
   const parseMode = reader.str("TELEGRAM_PARSE_MODE", "HTML");
   const messageLang = reader.enum("MESSAGE_LANG", ["es", "en"] as const, "es");
 
-  // `direct` exige token; `gateway` no (el token vive en el gateway).
   const botToken =
     transport === "direct"
       ? reader.required("TELEGRAM_BOT_TOKEN")
@@ -183,8 +175,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
   const gatewayReregisterMs = reader.int("GATEWAY_REREGISTER_MS", 60000, { min: 0 });
 
   const fail2banLogPath = reader.str("FAIL2BAN_LOG_PATH", "/var/log/fail2ban.log");
-  // Si la variable existe pero está vacía → lista vacía (permite desactivar
-  // explícitamente el conjunto); si no existe → default.
   const repeatOffenderJails =
     env.F2B_REPEAT_OFFENDER_JAILS !== undefined
       ? reader.list("F2B_REPEAT_OFFENDER_JAILS")

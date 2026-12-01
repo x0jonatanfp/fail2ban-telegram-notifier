@@ -1,8 +1,3 @@
-// Adaptador `CounterStorePort`: persiste el contador en un fichero JSON.
-//
-// Es el backend POR DEFECTO para que "instalar desde fuente" no requiera base
-// de datos. La escritura es atómica (fichero temporal + rename) y se serializa
-// con una cola interna para que dos `save` concurrentes no se pisen.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -15,7 +10,6 @@ function isNotFound(error: unknown): boolean {
   return (error as { code?: string } | undefined)?.code === "ENOENT";
 }
 
-/** Normaliza un valor leído del JSON, tolerando datos parciales o corruptos. */
 export function normalizeCounterState(value: unknown): CounterState {
   if (value === null || typeof value !== "object") return emptyCounterState();
   const record = value as Record<string, unknown>;
@@ -52,7 +46,6 @@ export class FileCounterStore implements CounterStorePort {
   }
 
   async save(state: CounterState): Promise<void> {
-    // Serializa las escrituras encadenándolas.
     this.writeChain = this.writeChain.then(() => this.writeAtomic(state));
     return this.writeChain;
   }

@@ -50,7 +50,6 @@ describe("loadConfig (batch)", () => {
         expect((error as Error).message).toMatch(/BATCH_WINDOW_SEC/);
       }
     }
-    // Divisores válidos representativos.
     for (const value of ["60", "900", "3600", "86400"]) {
       expect(loadConfig({ ...base, BATCH_WINDOW_SEC: value }).batchWindowSec).toBe(Number(value));
     }

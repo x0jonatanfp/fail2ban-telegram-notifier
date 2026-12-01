@@ -1,14 +1,7 @@
-// Caso de uso: reinicio diario del contador a medianoche local.
-//
-// El original (scheduled_tasks.py:10-45) sondeaba cada segundo y disparaba cuando
-// `hour==minute==second==0`, lo que podía saltarse el reinicio si el bucle
-// tardaba >1 s. Aquí se calcula el instante de la próxima medianoche y se
-// programa un único temporizador, que se reprograma tras cada disparo.
 import type { LoggerPort } from "../domain/ports/logger.ts";
 import type { ResetCounterUseCase } from "./reset-counter.ts";
 import { errText } from "./error-text.ts";
 
-/** Próxima medianoche local estrictamente posterior a `from`. */
 export function nextMidnight(from: Date): Date {
   const next = new Date(from.getTime());
   next.setHours(24, 0, 0, 0);
@@ -19,11 +12,7 @@ export interface DailyResetDeps {
   resetCounter: ResetCounterUseCase;
   logger: LoggerPort;
   now: () => Date;
-  /** Gancho opcional que se espera ANTES del reinicio (p. ej. vaciar el lote
-   * batch para que el resumen 23:00–00:00 cuente antes del reset). Si falla,
-   * se registra y el reinicio se ejecuta igualmente. */
   beforeReset?: () => Promise<void>;
-  /** Temporizador inyectable para poder testear sin esperar. */
   setTimer?: (callback: () => void, ms: number) => { unref?: () => void };
   clearTimer?: (handle: { unref?: () => void }) => void;
 }

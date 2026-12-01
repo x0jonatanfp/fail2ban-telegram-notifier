@@ -31,7 +31,6 @@ describe("ResetCounterUseCase", () => {
     });
     expect(counterStore.state).toEqual(result.next);
     expect(notifier.sent[0]?.text).toBe("<b>🔄 ¡CONTADOR REINICIADO!</b>");
-    // El teclado muestra daily=3 (previo) y total=13 (nuevo).
     expect(notifier.sent[0]?.options?.replyMarkup).toEqual({
       inline_keyboard: [
         [{ text: "📊 Diarios: 3", callback_data: "noop" }],

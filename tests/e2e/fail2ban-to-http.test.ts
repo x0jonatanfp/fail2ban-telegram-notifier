@@ -19,11 +19,6 @@ import {
   type FakeServer,
 } from "../test/helpers.ts";
 
-// PRUEBA FUNCIONAL DE EXTREMO A EXTREMO (local):
-//   fichero de log temporal → TailLogSource real → NotifyFail2banEventsUseCase →
-//   NotifierPort real (direct o gateway) → servidor HTTP falso en 127.0.0.1.
-// Nunca se contacta con Telegram real.
-
 const dirs: string[] = [];
 const servers: FakeServer[] = [];
 const sources: TailLogSource[] = [];
@@ -76,11 +71,9 @@ async function scenario(pick: (server: FakeServer) => NotifierPort) {
   await source.start((event) => useCase.handle(event));
   await sleep(30);
 
-  // 1) Ban real → debe salir un mensaje.
   await appendFile(logFile, `${banLine("203.0.113.7")}\n`, "utf8");
   await waitFor(() => server.requests.length >= 1);
 
-  // 2) Apagado de fail2ban + Unban del flush → NO debe salir mensaje.
   await appendFile(
     logFile,
     "2026-10-10 12:40:00,000 fail2ban.jail [1]: INFO Stopping all jails\n",
@@ -90,7 +83,6 @@ async function scenario(pick: (server: FakeServer) => NotifierPort) {
   await sleep(60);
   const afterFlush = server.requests.length;
 
-  // 3) Un Ban nuevo reactiva los avisos.
   await appendFile(logFile, `${banLine("198.51.100.9", "recidive")}\n`, "utf8");
   await waitFor(() => server.requests.length >= afterFlush + 1);
 
@@ -104,11 +96,10 @@ describe("e2e: fail2ban → adaptador → servidor HTTP local", () => {
         new DirectNotifier({ token: "TOKEN", apiBaseUrl: fake.url, parseMode: "HTML" }),
     );
 
-    // Salida REAL capturada por el receptor local.
     console.log("[e2e direct] peticiones recibidas:", JSON.stringify(server.requests, null, 2));
 
     const sendRequests = server.requests.filter((r) => r.url === "/botTOKEN/sendMessage");
-    expect(sendRequests).toHaveLength(2); // ban + ban recidive (el unban se suprimió)
+    expect(sendRequests).toHaveLength(2);
     expect(server.requests.length).toBe(afterFlush + 1);
     expect((sendRequests[0]?.body as { text: string }).text).toBe(
       '🔒 IP <span class="tg-spoiler">203.0.113.7</span> ha sido <b>bloqueada</b> por <b><i>sshd</i></b>.',
@@ -116,7 +107,6 @@ describe("e2e: fail2ban → adaptador → servidor HTTP local", () => {
     const repeatText = (sendRequests[1]?.body as { text: string }).text;
     expect(repeatText).toContain("reincidente");
     expect(repeatText).not.toContain("permanentemente");
-    // El contador se actualiza DESPUÉS de enviar: esperamos a que persista.
     await vi.waitFor(async () => {
       expect(await counterStore.load()).toMatchObject({ daily: 1, repeatOffenders: 1 });
     });

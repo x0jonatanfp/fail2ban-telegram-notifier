@@ -1,10 +1,3 @@
-// Servicio de dominio puro: plantillas de mensajes (i18n es/en).
-//
-// Los textos en español son **byte a byte** los del bot original (f2b.py:41,47,
-// 109,115,126,138-139,143,166-169,173,194-196,200; user.py:16-22; main.py:71-78);
-// los textos en inglés son traducción libre y solo se usan con
-// `MESSAGE_LANG=en`. Se conserva el detalle de comillas simples en el atributo
-// `class='tg-spoiler'` de `chatIds` (user.py) frente a las dobles del resto.
 import type { CounterState } from "../entities/counter-state.ts";
 import type { InlineKeyboardMarkup } from "../entities/telegram-message.ts";
 
@@ -16,9 +9,6 @@ export interface ChatIdInput {
   threadId?: number;
 }
 
-/** Datos mostrados por el teclado de reinicio (¡ojo: `daily`/`repeatOffenders` son los
- * valores ANTERIORES al reset y `total` el nuevo acumulado, igual que el
- * original en f2b.py:193-197 y scheduled_tasks.py:32-38). */
 export interface ResetKeyboardValues {
   daily: number;
   repeatOffenders: number;
@@ -40,24 +30,15 @@ export interface MessageTemplates {
   chatIds(input: ChatIdInput): string;
   start(): string;
   help(): string;
-  /** Resumen batch: cabecera fija, sin horas ("Última hora"). */
   batchTitle(): string;
-  /** Segmento de bloqueos; `breakdown` vacío ⇒ sin paréntesis. */
   batchBans(count: number, breakdown: string): string;
-  /** Segmento de desbloqueos (recuento). */
   batchUnbans(count: number): string;
-  /** Plegado de jails sobrantes ("otras N" / "other N"). */
   batchOther(total: number): string;
-  /** Entrada del desglose sin IPs ("sshd 41"). */
   batchJailCount(jail: string, count: number): string;
-  /** Bloque de jail con IPs ("sshd (41): <spoiler>…</spoiler>, …"). */
   batchJailIps(jail: string, count: number, ips: string): string;
-  /** Una IP envuelta en spoiler (misma etiqueta que el resto de plantillas). */
   batchSpoilerIp(ip: string): string;
 }
 
-/** El original mostraría `None` si `last` es nulo (helpers.py:86,98); usamos "-"
- * por presentación (no cambia la semántica del contador). */
 function displayLast(last: string | null): string {
   return last ?? "-";
 }

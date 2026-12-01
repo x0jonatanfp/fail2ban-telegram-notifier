@@ -1,4 +1,3 @@
-// Tests del `BatchBuffer`: tope anti-crecimiento y drenado parcial.
 import { describe, expect, it } from "vitest";
 import { BatchBuffer, MAX_BATCH_BUFFER_EVENTS } from "../../src/domain/services/batch-buffer.ts";
 

@@ -205,17 +205,14 @@ describe("formatBatchSummary", () => {
     for (const text of texts) {
       expect(text.length).toBeLessThanOrEqual(TELEGRAM_MAX_MESSAGE_LEN);
       expect(text).not.toContain("\n");
-      // Sin etiquetas a medias: cada apertura se cierra en el mismo mensaje.
       const opens = text.split("<span").length - 1;
       const closes = text.split("</span>").length - 1;
       expect(closes).toBe(opens);
       expect(text).not.toMatch(/<span[^>]*$/);
     }
-    // Cada trozo de jail mantiene su etiqueta.
     for (const text of texts.slice(1)) {
       expect(text).toContain("postfix (300):");
     }
-    // El troceo sigue con una sola cabecera en el primer mensaje.
     expect(texts[0]).toContain("📊 Última hora");
     for (const text of texts.slice(1)) {
       expect(text).not.toContain("📊");

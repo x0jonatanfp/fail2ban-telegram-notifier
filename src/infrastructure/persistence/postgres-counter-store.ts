@@ -1,21 +1,9 @@
-// Adaptador `CounterStorePort` OPCIONAL para PostgreSQL.
-//
-// La instalación por defecto NO depende de `pg`: el módulo se importa de forma
-// dinámica y solo cuando `COUNTER_BACKEND=postgres`. Si falta el paquete, se
-// lanza un error claro que indica cómo instalarlo.
-//
-// Se reutiliza la tabla heredada `f2b_stats` con sus columnas originales
-// (`count`, `last`, `total_bans`, `weekly`, helpers.py:91,123,152) para no
-// romper los datos de producción existentes; el mapeo a la entidad de dominio
-// (`daily`/`repeatOffenders`/`total`) se hace aquí:
-//   count → daily, weekly → repeatOffenders, total_bans → total.
 import type { CounterState } from "../../domain/entities/counter-state.ts";
 import { emptyCounterState } from "../../domain/entities/counter-state.ts";
 import type { CounterStorePort } from "../../domain/ports/counter-store.ts";
 import type { LoggerPort } from "../../domain/ports/logger.ts";
 import type { DatabaseConfig } from "../config/env.ts";
 
-// Tipos mínimos de `pg` para no necesitar @types/pg (dependencia opcional).
 interface PgQueryResult {
   rows: Array<Record<string, unknown>>;
 }
@@ -34,7 +22,6 @@ interface PgModule {
 
 export type ModuleLoader = (specifier: string) => Promise<unknown>;
 
-/** Nombre del paquete en una variable para que el bundler no intente resolverlo. */
 const PG_SPECIFIER = "pg";
 
 export const CREATE_SCHEMA_SQL =
@@ -45,7 +32,6 @@ export const CREATE_SCHEMA_SQL =
   "total_bans INTEGER NOT NULL DEFAULT 0, " +
   "weekly INTEGER NOT NULL DEFAULT 0)";
 
-/** Mapea una fila de `f2b_stats` a la entidad de dominio. */
 export function rowToCounterState(row: Record<string, unknown> | undefined): CounterState {
   if (row === undefined) return emptyCounterState();
   const toNumber = (value: unknown): number => {
@@ -139,7 +125,6 @@ export class PostgresCounterStore implements CounterStorePort {
     }
   }
 
-  /** Cierra el pool; lo usa el composition root al parar. */
   async close(): Promise<void> {
     if (this.pool !== undefined) {
       await this.pool.end().catch(() => undefined);

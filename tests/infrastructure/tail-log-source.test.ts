@@ -17,7 +17,6 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => removeDir(dir)));
 });
 
-// Acelera los sondeos y los reintentos para no esperar segundos reales.
 const fastSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, Math.min(ms, 5)));
 
@@ -50,7 +49,7 @@ describe("TailLogSource", () => {
     await source.start(async (event) => {
       events.push(event);
     });
-    await sleep(30); // deja que abra y se sitúe al final
+    await sleep(30);
 
     await appendFile(file, "linea nueva 1\nlinea nueva 2\n", "utf8");
     await waitFor(() => events.filter((e) => e.kind === "line").length >= 2);
@@ -70,7 +69,7 @@ describe("TailLogSource", () => {
     await appendFile(file, "linea leida\n", "utf8");
     await waitFor(() => events.some((e) => e.kind === "line"));
 
-    await writeFile(file, "", "utf8"); // trunca → el fichero "encoge"
+    await writeFile(file, "", "utf8");
     await waitFor(() => events.some((e) => e.kind === "rotation"));
     const rotation = events.find((e) => e.kind === "rotation");
     expect(rotation).toEqual({ kind: "rotation", reason: "size" });
@@ -87,9 +86,6 @@ describe("TailLogSource", () => {
     await appendFile(file, "otra\n", "utf8");
     await waitFor(() => events.some((e) => e.kind === "line"));
 
-    // Reemplazo atómico por rename: nuevo inode y tamaño >= offset para que no
-    // dispare primero la rama de tamaño (igual que el original, que comprueba
-    // tamaño antes que inode).
     const newFile = join(dir, "fail2ban.log.new");
     await writeFile(newFile, "contenido suficientemente largo para superar el offset\n", "utf8");
     await rename(newFile, file);
@@ -138,8 +134,6 @@ describe("TailLogSource", () => {
     await source.start(async () => {});
     await sleep(30);
 
-    // Sustituye el fichero por un symlink que se apunta a sí mismo → ELOOP,
-    // que no es ENOENT ni EACCES, así que cae en la rama de error genérico.
     await rm(file);
     await symlink(file, file);
 
@@ -159,12 +153,12 @@ describe("TailLogSource", () => {
     });
     sources.push(source);
 
-    await chmod(file, 0o000); // sin permisos: open() → EACCES
+    await chmod(file, 0o000);
     await source.start(async () => {});
     await waitFor(() =>
       logger.messagesOf("error").some((m) => m.includes("Sin permiso")),
     );
-    await chmod(file, 0o600); // restaura para que el cleanup no falle
+    await chmod(file, 0o600);
   });
 
   it("sin sleep inyectado usa el temporizador real y despierta al parar", async () => {
@@ -179,8 +173,6 @@ describe("TailLogSource", () => {
     await waitFor(() =>
       logger.messagesOf("error").some((m) => m.includes("no encontrado")),
     );
-    // Está durmiendo 10 s reales; dejamos que entre en el sleep y comprobamos
-    // que stop() lo despierta de inmediato (no espera los 10 s).
     await sleep(20);
     await source.stop();
   });

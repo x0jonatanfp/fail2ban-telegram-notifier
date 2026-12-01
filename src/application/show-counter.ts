@@ -1,13 +1,9 @@
-// Caso de uso: mostrar los valores del contador (callback `show_counter`).
-// Réplica de `handle_show_counter` (f2b.py:158-179): responde el callback (lo
-// hace el orquestador), envía el mensaje con el teclado y lo autoborra a los 6 s.
 import type { NotifierPort } from "../domain/ports/notifier.ts";
 import type { CounterStorePort } from "../domain/ports/counter-store.ts";
 import type { LoggerPort } from "../domain/ports/logger.ts";
 import type { MessageTemplates } from "../domain/services/message-format.ts";
 import { errText } from "./error-text.ts";
 
-/** Retardo del autoborrado, en ms (f2b.py:178). */
 export const COUNTER_AUTO_DELETE_MS = 6000;
 
 export interface ShowCounterDeps {

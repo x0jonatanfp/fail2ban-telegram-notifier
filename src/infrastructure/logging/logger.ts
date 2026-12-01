@@ -1,9 +1,3 @@
-// Adaptador de logging SIN dependencias externas.
-//
-// Escribe a stdout (debug/info) y stderr (warn/error), que systemd/journald
-// captura, y opcionalmente hace append a `LOG_FILE` si está definido. Se evita
-// mantener un fd abierto: cada línea abre/cierra en modo append, de modo que
-// `logrotate` externo pueda rotar el fichero sin coordinación.
 import { appendFileSync } from "node:fs";
 import type { LogLevel, LogMeta, LoggerPort } from "../../domain/ports/logger.ts";
 
@@ -16,7 +10,6 @@ const LEVEL_VALUE: Record<LogLevel, number> = {
 
 export interface LoggerOptions {
   level: LogLevel;
-  /** Si se define, además de stdout/stderr se anexa a este fichero. */
   file?: string;
 }
 
@@ -50,8 +43,6 @@ export function createLogger(options: LoggerOptions): LoggerPort {
       try {
         appendFileSync(file, `${line}\n`);
       } catch {
-        // No tumbar el bot porque el log no se pueda escribir: solo avisar por
-        // stderr una vez por línea fallida (evitamos recursión infinita).
         process.stderr.write(
           `${new Date().toISOString()} ERROR No se pudo escribir en LOG_FILE=${file}\n`,
         );

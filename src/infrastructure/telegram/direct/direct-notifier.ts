@@ -1,9 +1,3 @@
-// Adaptador `NotifierPort` para el transporte `direct` (Bot API de Telegram).
-//
-// Aquí SÍ se soporta `message_thread_id` (temas de foro): es el transporte por
-// defecto y público. Usa `fetch` global de Node (sin dependencias). En modo
-// `direct` no hay rate-limit del gateway, así que se aplica un timeout por
-// petición y se propaga el error para que el caso de uso lo registre.
 import type { InlineKeyboardMarkup, SendMessageOptions, SendMessageResult } from "../../../domain/entities/telegram-message.ts";
 import type { NotifierPort } from "../../../domain/ports/notifier.ts";
 

@@ -7,7 +7,7 @@ import {
   InMemoryCounterStore,
 } from "../test/helpers.ts";
 
-const NOW = new Date(2026, 9, 10, 12, 34, 56); // 12:34:56 local
+const NOW = new Date(2026, 9, 10, 12, 34, 56);
 
 function build(overrides: Partial<ConstructorParameters<typeof NotifyFail2banEventsUseCase>[0]> = {}) {
   const notifier = new FakeNotifier();
@@ -104,7 +104,6 @@ describe("NotifyFail2banEventsUseCase", () => {
     await ctx.useCase.handle({ kind: "line", raw: "Stopping all jails" });
     await ctx.useCase.handle({ kind: "line", raw: banLine("1.2.3.4") });
     expect(ctx.notifier.sent).toHaveLength(1);
-    // Tras el Ban, un Unban ya no se suprime.
     await ctx.useCase.handle({ kind: "line", raw: unbanLine("1.2.3.4") });
     expect(ctx.notifier.sent).toHaveLength(2);
   });
@@ -138,7 +137,6 @@ describe("NotifyFail2banEventsUseCase", () => {
     await custom.useCase.handle({ kind: "line", raw: "Stopping all jails" });
     await custom.useCase.handle({ kind: "line", raw: banLine("1.2.3.4", "sshd") });
     await custom.useCase.handle({ kind: "line", raw: unbanLine("1.2.3.4", "apache") });
-    // El Unban de apache no se suprime porque el Ban (aunque ignorado) reactivó.
     expect(custom.notifier.sent).toHaveLength(1);
   });
 

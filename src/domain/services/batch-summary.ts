@@ -1,9 +1,3 @@
-// Servicio de dominio puro: agrega eventos del lote y formatea el resumen.
-//
-// Una sola línea por mensaje (sin `\n`): los bloques se unen con ` · `.
-// Jails ordenadas de mayor a menor recuento, empates por nombre (comparación
-// por unidades de código para un orden determinista). Más de 8 jails ⇒ el
-// resto se pliega en `otras N` / `other N` (N = suma de bans plegados).
 import type { MessageTemplates } from "./message-format.ts";
 
 export interface BatchRecordedEvent {
@@ -20,10 +14,8 @@ export interface BatchSummaryData {
   unbanMode: NotifyUnbansMode;
 }
 
-/** Límite de Telegram para un mensaje de texto. */
 export const TELEGRAM_MAX_MESSAGE_LEN = 4096;
 
-/** Jails con detalle propio; el resto se pliega en `otras N`. */
 export const MAX_JAILS_SHOWN = 8;
 
 interface JailGroup {
@@ -39,17 +31,14 @@ function groupByJail(events: BatchRecordedEvent[]): JailGroup[] {
     else list.push(event.ip);
   }
   const groups = [...byJail.entries()].map(([jail, ips]) => ({ jail, ips }));
-  // Mayor recuento primero; empates por nombre.
   groups.sort((a, b) => b.ips.length - a.ips.length || (a.jail < b.jail ? -1 : a.jail > b.jail ? 1 : 0));
   return groups;
 }
 
-/** Parte un bloque `jail (n): ip, ip, …` por IPs sin cortar etiquetas HTML. */
 function splitJailBlock(block: string, jail: string, count: number, spoilerIps: string[], messages: MessageTemplates): string[] {
   if (block.length <= TELEGRAM_MAX_MESSAGE_LEN) return [block];
   const parts: string[] = [];
   let current: string[] = [];
-  // Porqué se reusa la etiqueta completa: cada trozo debe identificar su jail.
   const prefixLen = messages.batchJailIps(jail, count, "").length;
   let currentLen = prefixLen;
   for (const spoiler of spoilerIps) {
@@ -63,17 +52,10 @@ function splitJailBlock(block: string, jail: string, count: number, spoilerIps: 
     currentLen += current.length === 1 ? spoiler.length : extra;
   }
   if (current.length > 0) parts.push(messages.batchJailIps(jail, count, current.join(", ")));
-  // Caso extremo: una sola IP + etiqueta ya supera 4096 (IP absurda); se
-  // devuelve igual para no perder el evento (Telegram lo rechazará y se
-  // registrará el error en el caso de uso).
   if (parts.length === 0) return [block];
   return parts;
 }
 
-/**
- * Formatea el resumen del lote. Devuelve 0..N mensajes de una sola línea
- * (cada uno ≤ 4096). Vacío ⇒ no enviar nada (ventana sin eventos visibles).
- */
 export function formatBatchSummary(data: BatchSummaryData, messages: MessageTemplates): string[] {
   const banGroups = groupByJail(data.bans);
   const unbanGroups = groupByJail(data.unbans);
@@ -131,13 +113,10 @@ export function formatBatchSummary(data: BatchSummaryData, messages: MessageTemp
     }
   }
 
-  // Empaquetado voraz por bloques ` · ` completos; la cabecera solo va en el
-  // primer mensaje y el resto continúa con los bloques restantes.
   const separator = " · ";
   const out: string[] = [];
   let current = "";
   for (const block of blocks) {
-    // Un bloque solo ya > 4096 solo ocurre con splitJailBlock, que ya troceó.
     const candidate = current === "" ? block : `${current}${separator}${block}`;
     if (candidate.length <= TELEGRAM_MAX_MESSAGE_LEN) {
       current = candidate;

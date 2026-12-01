@@ -54,7 +54,6 @@ describe("parseFail2banLine (paridad con f2b.py:18,71)", () => {
   it("documenta que NO soporta IPv6: corta en los dos puntos", () => {
     const line =
       "2026-10-10 10:00:00,000 fail2ban.actions [1]: NOTICE [sshd] Ban 2001:db8::1";
-    // El original usa `[0-9\.]+`, igual que nosotros: solo captura "2001".
     expect(parseFail2banLine(line)?.ip).toBe("2001");
   });
 

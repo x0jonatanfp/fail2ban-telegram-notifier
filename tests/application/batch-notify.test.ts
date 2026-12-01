@@ -79,7 +79,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
   it("NOTIFY_INSTANT_JAILS salta el lote y no se recuenta", async () => {
     const ctx = buildBatch({ instantJails: new Set(["sshd"]) });
     await ctx.useCase.handle({ kind: "line", raw: banLine("1.2.3.4", "sshd") });
-    // Camino instantáneo: mensaje inmediato con el formato de siempre.
     expect(ctx.notifier.sent).toHaveLength(1);
     expect(ctx.notifier.sent[0]?.text).toContain("ha sido <b>bloqueada</b>");
 
@@ -87,7 +86,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
     await ctx.useCase.flush();
     expect(ctx.notifier.sent).toHaveLength(2);
     expect(ctx.notifier.sent[1]?.text).toBe("📊 Última hora · 🔒 1 bloqueo (apache 1)");
-    // El contador suma ambos (1 instantáneo + 1 del lote).
     expect(ctx.counterStore.state.daily).toBe(2);
   });
 
@@ -160,7 +158,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
       "Error enviando el resumen del lote; se reintentará.",
     );
 
-    // Los eventos se conservan: el siguiente flush los envía.
     await ctx.useCase.flush();
     expect(ctx.notifier.sent).toHaveLength(1);
     expect(ctx.counterStore.saves).toHaveLength(1);
@@ -171,7 +168,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
     const ctx = buildBatch();
     ctx.useCase.start();
     expect(ctx.timers).toHaveLength(1);
-    // De 14:23:11 a 15:00 quedan 36m49s.
     expect(ctx.timers[0]?.ms).toBe((36 * 60 + 49) * 1000);
 
     await ctx.useCase.handle({ kind: "line", raw: banLine("1.2.3.4") });
@@ -179,7 +175,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
     await vi.waitFor(() => {
       expect(ctx.notifier.sent).toHaveLength(1);
     });
-    // Tras el disparo se reprograma la ventana siguiente.
     await vi.waitFor(() => {
       expect(ctx.timers.length).toBeGreaterThanOrEqual(2);
     });
@@ -220,7 +215,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
     };
 
     const flushing = ctx.useCase.flush();
-    // Espera a que el envío esté pendiente y ENTONCES entra el ban.
     await reachedGate;
     await ctx.useCase.handle({ kind: "line", raw: banLine("5.6.7.8") });
     release();
@@ -232,7 +226,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
     await ctx.useCase.flush();
     expect(ctx.notifier.sent).toHaveLength(2);
     expect(ctx.notifier.sent[1]?.text).toContain("🔒 1 bloqueo");
-    // Cada ban contado exactamente una vez: dos saves, daily final 2.
     expect(ctx.counterStore.saves).toHaveLength(2);
     expect(ctx.counterStore.state.daily).toBe(2);
   });
@@ -260,7 +253,6 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
     await vi.waitFor(() => {
       expect(ctx.timers.length).toBeGreaterThanOrEqual(2);
     });
-    // Pequeña espera para que un eventual segundo envío duplicado aparezca.
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(ctx.notifier.sent).toHaveLength(1);

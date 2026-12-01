@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { createLogger } from "../../src/infrastructure/logging/logger.ts";
 import { makeTempDir, removeDir } from "../test/helpers.ts";
 
-// Nunca escupimos logs reales a la consola del test runner: interceptamos
-// process.stdout/stderr y recogemos lo escrito.
 function spyStreams() {
   const outSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
   const errSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -39,7 +37,6 @@ describe("createLogger", () => {
     logger.warn("w");
     logger.error("e");
 
-    // Comprobamos nivel a nivel para no depender del orden entre streams.
     expect(streams.out().some((l) => l.includes(" DEBUG d"))).toBe(true);
     expect(streams.out().some((l) => l.includes(" INFO  i"))).toBe(true);
     expect(streams.out().some((l) => l.includes(" WARN"))).toBe(false);
@@ -111,14 +108,12 @@ describe("createLogger", () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain(" INFO  primera {\"a\":1}");
     expect(lines[1]).toContain(" WARN  segunda");
-    // Y también salió por consola además del fichero.
     expect(streams.out().some((l) => l.includes("primera"))).toBe(true);
   });
 
   it("si no se puede escribir en LOG_FILE, no lanza y avisa por stderr", async () => {
     const streams = spyStreams();
     const dir = await tempDir();
-    // El directorio padre no existe ⇒ appendFileSync falla (ENOENT).
     const file = join(dir, "no-existe-la-carpeta", "app.log");
     const logger = createLogger({ level: "info", file });
 

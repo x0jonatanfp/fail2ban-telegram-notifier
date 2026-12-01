@@ -38,12 +38,10 @@ describe("WebhookUpdateSource", () => {
       received.push(update);
     });
 
-    // Registro de los dos handlers.
     const registered = gateway.requests.map((r) => r.body as { command: string; webhook: string });
     expect(registered.map((r) => r.command)).toEqual(["/f2b", "show_counter"]);
     expect(registered[0]?.webhook).toBe(`http://127.0.0.1:${source.port}/tg-update`);
 
-    // Recepción de un update crudo.
     const response = await fetch(source.webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

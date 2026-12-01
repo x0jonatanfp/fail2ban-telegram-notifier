@@ -1,9 +1,3 @@
-// Caso de uso: reiniciar el contador (botón `not_touch` y reinicio diario).
-// Réplica de `handle_do_not_touch` (f2b.py:182-200) y del bloque de
-// `scheduled_tasks` (scheduled_tasks.py:17-39):
-//   total += daily; daily = 0; last = ahora; repeatOffenders se conserva.
-// El mensaje de reinicio muestra los valores ANTERIORES de daily/repeatOffenders y el
-// NUEVO total (por eso se construye con `previous` + `next`).
 import type { CounterState } from "../domain/entities/counter-state.ts";
 import type { NotifierPort } from "../domain/ports/notifier.ts";
 import type { CounterStorePort } from "../domain/ports/counter-store.ts";

@@ -53,7 +53,6 @@ describe("DailyResetScheduler", () => {
 
     scheduler.start();
     expect(scheduled).toHaveLength(1);
-    // De 23:00 a 00:00 hay una hora.
     expect(scheduled[0]?.ms).toBe(60 * 60 * 1000);
 
     scheduled[0]?.callback();
@@ -66,7 +65,6 @@ describe("DailyResetScheduler", () => {
       total: 15,
       last: "00:00:00",
     });
-    // Se reprograma tras ejecutar.
     expect(scheduled).toHaveLength(2);
 
     scheduler.stop();
@@ -109,7 +107,6 @@ describe("DailyResetScheduler", () => {
     await vi.waitFor(() => {
       expect(logger.messagesOf("error")).toContain("Error en el reinicio diario.");
     });
-    // Aun con error, el `finally` reprograma.
     expect(scheduled).toHaveLength(2);
 
     scheduler.stop();
@@ -235,7 +232,7 @@ describe("DailyResetScheduler", () => {
       now: () => new Date(2026, 9, 10, 12, 0, 0),
     });
 
-    scheduler.start(); // setTimer por defecto (setTimeout real, con unref)
-    expect(() => scheduler.stop()).not.toThrow(); // clearTimer por defecto
+    scheduler.start();
+    expect(() => scheduler.stop()).not.toThrow();
   });
 });

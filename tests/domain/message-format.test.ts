@@ -168,7 +168,6 @@ describe("message-format (en: traducción)", () => {
         "\n📂 <b>Topic ID:</b> <span class='tg-spoiler'>7</span>\n" +
         "🔍 <b>Keep it somewhere safe!</b> 🔒",
     );
-    // Sin threadId y sin userId: ramas de fallback.
     expect(en.chatIds({ chatId: "-100" })).toBe(
       "👤 <b>Your User ID:</b> <span class='tg-spoiler'>-</span>\n" +
         "💬 <b>Chat/Group ID:</b> <span class='tg-spoiler'>-100</span>\n" +

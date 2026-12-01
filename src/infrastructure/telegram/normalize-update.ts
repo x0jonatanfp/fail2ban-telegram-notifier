@@ -1,8 +1,3 @@
-// Normaliza un update CRUDO de Telegram a la entidad de dominio
-// `IncomingUpdate`. Se usa desde ambos transportes: el poller `direct` lee
-// `getUpdates` y el webhook `gateway` recibe el update reenviado por tg-gateway.
-// Se leen los campos de forma defensiva (todo opcional) porque el update es
-// entrada no confiable.
 import type { IncomingUpdate } from "../../domain/entities/incoming-update.ts";
 
 interface RawChat {

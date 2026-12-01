@@ -1,5 +1,3 @@
-// Regresión `instant`: sin `NOTIFY_MODE` el flujo es el de siempre (un
-// mensaje por evento), sin batch ni resumen.
 import { describe, expect, it } from "vitest";
 import { NotifyFail2banEventsUseCase } from "../../src/application/notify-fail2ban-events.ts";
 import { getMessages } from "../../src/domain/services/message-format.ts";
@@ -39,7 +37,6 @@ describe("NotifyFail2banEventsUseCase (regresión instant por defecto)", () => {
       expect(sent.text).not.toContain("Resumen");
     }
 
-    // `flush()` en instant es un no-op.
     await useCase.flush();
     expect(notifier.sent).toHaveLength(2);
   });

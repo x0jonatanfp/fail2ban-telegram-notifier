@@ -13,7 +13,6 @@ describe("windowFor", () => {
     expect(a.start).toEqual(new Date(2026, 9, 10, 14, 15, 0));
     expect(a.end).toEqual(new Date(2026, 9, 10, 14, 30, 0));
 
-    // En el borde exacto empieza la ventana nueva.
     const b = windowFor(new Date(2026, 9, 10, 14, 0, 0), 900);
     expect(b.start).toEqual(new Date(2026, 9, 10, 14, 0, 0));
     expect(b.end).toEqual(new Date(2026, 9, 10, 14, 15, 0));

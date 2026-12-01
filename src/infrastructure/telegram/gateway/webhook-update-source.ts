@@ -1,12 +1,3 @@
-// Adaptador `UpdateSourcePort` para el transporte `gateway`.
-//
-//   - Levanta un servidor HTTP local que recibe en `POST /tg-update` el update
-//     CRUDO de Telegram que reenvía tg-gateway (forwarder.ts:22-56; el gateway
-//     espera un 2xx).
-//   - Registra los comandos/callbacks en tg-gateway
-//     (`POST /api/register-handler { command, webhook }`, api-server.ts:215-227).
-//     El gateway NO persiste handlers, así que se re-registran periódicamente
-//     (decisión 14) para sobrevivir a un reinicio del gateway.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { LoggerPort } from "../../../domain/ports/logger.ts";
 import type { UpdateHandler, UpdateSourcePort } from "../../../domain/ports/update-source.ts";
@@ -16,9 +7,7 @@ export interface WebhookUpdateSourceOptions {
   host: string;
   port: number;
   gatewayUrl: string;
-  /** Comandos y datos de callback a registrar (p. ej. "/f2b", "show_counter"). */
   commands: string[];
-  /** Intervalo de re-registro en ms; 0 lo desactiva. */
   reregisterMs: number;
   logger: LoggerPort;
   fetchImpl?: typeof fetch;
@@ -44,7 +33,6 @@ export class WebhookUpdateSource implements UpdateSourcePort {
 
   constructor(private readonly options: WebhookUpdateSourceOptions) {}
 
-  /** Puerto real donde escucha (útil cuando se pide el 0 efímero en tests). */
   get port(): number {
     return this.boundPort;
   }
@@ -118,8 +106,6 @@ export class WebhookUpdateSource implements UpdateSourcePort {
         await this.handler(update);
       }
     } catch (error) {
-      // Nunca devolvemos error al gateway por un update malformado: se registra
-      // y se responde 200 (el gateway no reintenta de todos modos).
       this.options.logger.error("Error procesando update del gateway.", {
         error: errorText(error),
       });

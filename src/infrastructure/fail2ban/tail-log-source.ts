@@ -1,16 +1,3 @@
-// Adaptador del puerto `EventSourcePort`: hace tail de `fail2ban.log`.
-//
-// Réplica de `read_log` (f2b.py:27-98):
-//   - al abrir, se sitúa al FINAL del fichero (seek(0,2) → decisión 9), para no
-//     renotificar el histórico al reiniciar.
-//   - detecta rotación por TAMAÑO (el fichero encogió) y por INODE (reemplazo),
-//     en ese orden, y avisa al consumidor (`rotation` con motivo `size`/`inode`).
-//   - ante FileNotFoundError espera 10 s; ante PermissionError u otro error,
-//     60 s; luego reabre.
-//
-// Diferencia deliberada: se bufferiza una línea incompleta (sin `\n`) hasta que
-// llega el salto, en vez de emitirla a medias como hace `readline` en EOF; esto
-// es más correcto y no altera el caso normal (fail2ban escribe líneas enteras).
 import { open, stat, type FileHandle } from "node:fs/promises";
 import type {
   EventSourcePort,
@@ -18,7 +5,6 @@ import type {
 } from "../../domain/ports/event-source.ts";
 import type { LoggerPort } from "../../domain/ports/logger.ts";
 
-/** No leer de golpe más de 1 MiB por iteración (ficheros de log grandes). */
 const MAX_READ_BYTES = 1024 * 1024;
 
 const NOT_FOUND_RETRY_MS = 10000;
@@ -29,7 +15,6 @@ export interface TailLogSourceOptions {
   filePath: string;
   pollIntervalMs: number;
   logger: LoggerPort;
-  /** `sleep` inyectable para tests (evita esperas reales). */
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -97,7 +82,6 @@ export class TailLogSource implements EventSourcePort {
         this.wakeSleep = undefined;
         resolve();
       }, ms);
-      // Permite despertar antes de tiempo desde stop().
       this.wakeSleep = () => {
         clearTimeout(timer);
         this.wakeSleep = undefined;
@@ -147,21 +131,18 @@ export class TailLogSource implements EventSourcePort {
         while (this.running) {
           const info = await stat(this.options.filePath);
 
-          // 1) Rotación por tamaño (el fichero encogió).
           if (info.size < offset) {
             this.options.logger.info("Rotación de log detectada, reabriendo archivo.");
             await onEvent({ kind: "rotation", reason: "size" });
             break;
           }
 
-          // 2) Reemplazo por inode (logrotate con create).
           if (Number(info.ino) !== inode) {
             this.options.logger.info("Reemplazo de archivo de log detectado, reabriendo.");
             await onEvent({ kind: "rotation", reason: "inode" });
             break;
           }
 
-          // 3) Hay datos nuevos: leer hasta el final y emitir líneas completas.
           if (info.size > offset) {
             const length = Math.min(info.size - offset, MAX_READ_BYTES);
             const { text, bytes } = await readRange(handle, offset, length);
@@ -175,7 +156,6 @@ export class TailLogSource implements EventSourcePort {
             continue;
           }
 
-          // 4) Sin novedades: dormir el intervalo de sondeo.
           await this.sleep(this.options.pollIntervalMs);
         }
       } catch (error) {

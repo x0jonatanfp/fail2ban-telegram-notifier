@@ -1,9 +1,3 @@
-// Adaptador `UpdateSourcePort` para el transporte `direct`: long-polling con
-// `getUpdates` de la Bot API. Reemplaza al webhook/registro del gateway.
-//
-// El bucle corre en segundo plano: `start` resuelve en cuanto se lanza y
-// `stop` aborta el fetch en curso. Ante error de red, se reintenta con backoff
-// fijo para no martillear la API.
 import type { IncomingUpdate } from "../../../domain/entities/incoming-update.ts";
 import type { LoggerPort } from "../../../domain/ports/logger.ts";
 import type { UpdateHandler, UpdateSourcePort } from "../../../domain/ports/update-source.ts";
@@ -14,9 +8,7 @@ export interface PollerUpdateSourceOptions {
   apiBaseUrl: string;
   pollTimeoutSec: number;
   logger: LoggerPort;
-  /** Backoff en ms entre reintentos tras un error. Por defecto: 5000. */
   backoffMs?: number;
-  /** `stop` aborta el fetch en curso. */
   fetchImpl?: typeof fetch;
 }
 

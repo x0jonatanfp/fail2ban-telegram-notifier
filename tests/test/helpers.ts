@@ -1,5 +1,3 @@
-// Utilidades compartidas por los tests: dobles de puertos y un servidor HTTP
-// falso local. Ningún test habla con Telegram real.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,7 +28,6 @@ export interface TestLogger extends LoggerPort {
   messagesOf(level: LogLevel): string[];
 }
 
-/** Logger que acumula entradas en memoria en vez de escribir a consola. */
 export function createTestLogger(): TestLogger {
   const entries: LogEntry[] = [];
   const record =
@@ -64,7 +61,6 @@ export interface AnsweredCallback {
   text?: string;
 }
 
-/** Doble de `NotifierPort` que registra las llamadas. */
 export class FakeNotifier implements NotifierPort {
   sent: SentMessage[] = [];
   deleted: DeletedMessage[] = [];
@@ -100,7 +96,6 @@ export class FakeNotifier implements NotifierPort {
   }
 }
 
-/** Doble en memoria de `CounterStorePort`. */
 export class InMemoryCounterStore implements CounterStorePort {
   state: CounterState = emptyCounterState();
   saves: CounterState[] = [];
@@ -139,7 +134,6 @@ export type FakeHandler = (
   response: ServerResponse,
 ) => void | Promise<void>;
 
-/** Levanta un servidor HTTP falso en un puerto efímero de loopback. */
 export async function startFakeServer(handler: FakeHandler): Promise<FakeServer> {
   const requests: CapturedRequest[] = [];
   const server = createServer((request, response) => {
@@ -189,7 +183,6 @@ export function jsonResponse(
   response.end(JSON.stringify(payload));
 }
 
-/** Directorio temporal aislado (respeta `TMPDIR`). */
 export async function makeTempDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), "f2b-test-"));
 }
@@ -198,7 +191,6 @@ export async function removeDir(dir: string): Promise<void> {
   await rm(dir, { recursive: true, force: true });
 }
 
-/** Espera a que una condición se cumpla o se agote el tiempo. */
 export async function waitFor(
   predicate: () => boolean,
   timeoutMs = 3000,
