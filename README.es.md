@@ -7,8 +7,8 @@
 [![TypeScript](https://img.shields.io/badge/built_with-TypeScript-3178C6)]()
 [![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)]()
 
-**Recibe los bloqueos y desbloqueos de fail2ban en Telegram, en tiempo real.**
-**Cero dependencias en tiempo de ejecución. Dos transportes. Sobre Node.js a secas.**
+**Recibe los bloqueos y desbloqueos de fail2ban en Telegram o Discord, en tiempo real.**
+**Cero dependencias en tiempo de ejecución. Tres transportes. Sobre Node.js a secas.**
 
 </div>
 
@@ -25,7 +25,7 @@
 - **Sin desbloqueos falsos** — suprime la avalancha de líneas `Unban` que fail2ban emite al apagarse o reiniciarse.
 - **Contador de bloqueos** — diarios, reincidentes y totales, con reinicio automático a medianoche local y botón de reinicio manual.
 - **Comandos** — `/f2b` (configuración), `/chat_id` (averigua tus ids de chat/tema), `/start`, `/help`.
-- **Dos transportes** — habla con Telegram directamente por la Bot API, o a través de un [`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway), un gateway local de Telegram.
+- **Dos plataformas** — Telegram (Bot API directa o [`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway)) o Discord (por un gateway local). Se elige con `PLATFORM` y los mensajes se adaptan a cada una: HTML con spoilers en Telegram, Markdown con `||spoiler||` y botones `f2b:*` en Discord.
 - **Persistencia inmediata** — el contador vive en un fichero JSON por defecto (sin base de datos); PostgreSQL es opcional.
 - **Mensajes bilingües** — español (por defecto) e inglés.
 - **Pequeño y sin dependencias** — sin dependencias en ejecución; los logs van a stdout/stderr, que systemd/journald recoge.
@@ -35,7 +35,7 @@
 ## Requisitos
 
 - **Node.js >= 22.18.0** para desarrollo (ejecuta el TypeScript directamente usando la transformación experimental de TypeScript integrada en Node). El artefacto compilado necesita **Node.js >= 22**. Las herramientas de desarrollo usan TypeScript 7.0.2 con la API de TypeScript 6 para `typescript-eslint`.
-- Un **token de bot** de Telegram (para el transporte `direct`) o un **[`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway)** (un gateway local de Telegram) en marcha.
+- Un **token de bot** de Telegram (para el transporte `direct`) o un **[`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway)** (un gateway local de Telegram) en marcha, o un **gateway de Discord** local (ver [Discord](#discord-discord-gateway)).
 - **fail2ban** instalado y escribiendo en un fichero de log (por defecto `/var/log/fail2ban.log`).
 
 ---
@@ -78,7 +78,8 @@ Toda la configuración se hace por variables de entorno (ver [`.env.example`](.e
 
 | Variable | Por defecto | Descripción |
 |---|---|---|
-| `TRANSPORT` | `direct` | `direct` (Bot API) o `gateway` (tg-gateway local). |
+| `PLATFORM` | `telegram` | `telegram` o `discord`. Solo se validan y usan las variables de la plataforma elegida. |
+| `TRANSPORT` | `direct` | Solo con `PLATFORM=telegram`: `direct` (Bot API) o `gateway` (tg-gateway local). |
 | `TELEGRAM_CHAT_ID` | — | **Obligatorio.** Chat/grupo donde se envían las notificaciones. |
 | `TELEGRAM_TOPIC_ID` | — | Id del tema de foro. Solo se aplica en `direct` (ver limitaciones). |
 | `TELEGRAM_PARSE_MODE` | `HTML` | Modo de parseo de los mensajes. |
@@ -100,6 +101,15 @@ Toda la configuración se hace por variables de entorno (ver [`.env.example`](.e
 | `WEBHOOK_HOST` | `127.0.0.1` | Interfaz donde este bot escucha los updates reenviados. |
 | `WEBHOOK_PORT` | `14120` | Puerto donde este bot escucha los updates reenviados. |
 | `GATEWAY_REREGISTER_MS` | `60000` | Cada cuánto re-registrar los comandos en el gateway (el gateway no persiste handlers). `0` lo desactiva. |
+
+### Plataforma `discord` (gateway de Discord)
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `DISCORD_GATEWAY_URL` | `http://127.0.0.1:4006` | URL base del gateway de Discord. |
+| `DISCORD_CHANNEL` | `general` | Canal lógico del gateway donde se publican los avisos. |
+| `DISCORD_RECEIVE` | `true` | `false` deja el bot en solo envío: no levanta el webhook y manda los mensajes sin botones. |
+| `WEBHOOK_HOST` / `WEBHOOK_PORT` | `127.0.0.1` / `14120` | Igual que en Telegram: dónde escucha este bot los updates reenviados (`POST /discord-update`). |
 
 ### fail2ban
 
@@ -183,6 +193,30 @@ FAIL2BAN_LOG_PATH=/var/log/fail2ban.log
 
 En este modo no hace falta token de bot: lo guarda el gateway. Asegúrate de que el gateway puede alcanzar `WEBHOOK_HOST:WEBHOOK_PORT` y de que este bot puede alcanzar `TG_GATEWAY_URL`.
 
+### Discord (`discord-gateway`)
+
+Con `PLATFORM=discord` el bot publica por el gateway de Discord (`/api/send`) y, si `DISCORD_RECEIVE=true`, recibe los comandos y las pulsaciones de botón en `POST /discord-update` (mismo `WEBHOOK_HOST`/`WEBHOOK_PORT`). En el gateway hay que enrutar tres cosas a esa URL:
+
+| Ruta del gateway | Destino |
+|---|---|
+| `command:/f2b` | `http://127.0.0.1:14120/discord-update` |
+| `command:/chat_id` | `http://127.0.0.1:14120/discord-update` |
+| `button:f2b` | `http://127.0.0.1:14120/discord-update` |
+
+Los botones llevan ids con prefijo de propiedad (`f2b:show_counter`, `f2b:not_touch`, `f2b:noop:1`), así que el enrutado por prefijo `button:f2b` no interfiere con otros bots del mismo gateway.
+
+```dotenv
+PLATFORM=discord
+DISCORD_GATEWAY_URL=http://127.0.0.1:4006
+DISCORD_CHANNEL=general
+DISCORD_RECEIVE=true
+WEBHOOK_HOST=127.0.0.1
+WEBHOOK_PORT=14120
+FAIL2BAN_LOG_PATH=/var/log/fail2ban.log
+```
+
+No hace falta token de Discord: lo guarda el gateway. Con `DISCORD_RECEIVE=false` el bot solo envía avisos, sin comandos ni botones, y no abre ningún puerto.
+
 ---
 
 ## Semántica del contador
@@ -210,7 +244,7 @@ Con `NOTIFY_MODE=batch`, los bloqueos y desbloqueos se acumulan y se envía un r
 
 La cabecera es siempre `📊 Última hora` (nunca horas), un texto fijo: tras un reinicio, un envío anticipado (`BATCH_MAX_EVENTS`) o un reintento se refiere al periodo desde el resumen anterior.
 
-Con `BATCH_SHOW_IPS=true` cada jail añade sus IPs en spoiler en la misma línea; si el texto supera los 4096 caracteres de Telegram se trocea en varios mensajes de una sola línea. Una ventana sin eventos (visibles) no envía nada; con `NOTIFY_UNBANS=off` se omite el segmento `🌐 …`. Las jails de `NOTIFY_INSTANT_JAILS` saltan el lote y conservan el formato de siempre (sin recuento posterior). Los avisos de rotación de log siguen siendo instantáneos en ambos modos, y `F2B_IGNORE_JAILS` / `F2B_IGNORE_IPS` / `F2B_SUPPRESS_SHUTDOWN_FLUSH` se aplican antes de encolar, como antes.
+Con `BATCH_SHOW_IPS=true` cada jail añade sus IPs en spoiler en la misma línea; si el texto supera el límite de la plataforma (4096 caracteres en Telegram, 2000 en Discord) se trocea en varios mensajes de una sola línea. Una ventana sin eventos (visibles) no envía nada; con `NOTIFY_UNBANS=off` se omite el segmento `🌐 …`. Las jails de `NOTIFY_INSTANT_JAILS` saltan el lote y conservan el formato de siempre (sin recuento posterior). Los avisos de rotación de log siguen siendo instantáneos en ambos modos, y `F2B_IGNORE_JAILS` / `F2B_IGNORE_IPS` / `F2B_SUPPRESS_SHUTDOWN_FLUSH` se aplican antes de encolar, como antes.
 
 El contador se actualiza UNA vez por resumen enviado con éxito, con todos sus bloqueos (misma regla que hoy: si el envío falla, no se actualiza). Si el envío falla, el lote se conserva para la siguiente ventana; el buffer en memoria tiene tope (descarta los eventos más antiguos) para no crecer sin límite ante un fallo sostenido.
 
@@ -263,6 +297,7 @@ El contador se actualiza UNA vez por resumen enviado con éxito, con todos sus b
 
 - **Sale de inmediato con `Configuración inválida: ...`.** El mensaje lista cada variable ausente o inválida, una por línea. `TELEGRAM_CHAT_ID` es siempre obligatoria; `TELEGRAM_BOT_TOKEN` solo lo es con `TRANSPORT=direct`.
 - **No llegan mensajes (`direct`).** Comprueba `TELEGRAM_CHAT_ID` (usa `/chat_id`), que el token sea válido y que el bot pueda publicar en ese chat (debe ser miembro; en grupos quizá haya que desactivar el modo privacidad o hacerlo admin). Los errores de Telegram (`429`, `4xx`, `5xx`) se registran.
+- **No llegan mensajes (`discord`).** Comprueba que el gateway de Discord responde en `DISCORD_GATEWAY_URL` y que existe el canal `DISCORD_CHANNEL`; los errores del gateway (`400`, `502`) se registran y no actualizan el contador. Si no responde a `/f2b`, faltan las rutas `command:/f2b`, `command:/chat_id` y `button:f2b` hacia `http://WEBHOOK_HOST:WEBHOOK_PORT/discord-update`, o `DISCORD_RECEIVE=false`.
 - **No llegan mensajes (`gateway`).** El bot debe alcanzar `TG_GATEWAY_URL` (loopback) y el gateway debe alcanzar `WEBHOOK_HOST:WEBHOOK_PORT`. El gateway no persiste handlers, así que el bot se re-registra cada `GATEWAY_REREGISTER_MS`; si ves `Error registrando handler en el gateway.` repetido, el gateway está caído o la URL es incorrecta.
 - **`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` al ejecutar el fuente.** Ejecutar `node src/index.ts` directamente necesita la bandera de transformación de Node; usa `pnpm dev` / `pnpm start` (que la incluyen), o ejecuta el bundle compilado (`pnpm build && node dist/index.js`).
 - **`Fallo al arrancar: ... EADDRINUSE ...`.** El puerto del webhook (`WEBHOOK_PORT`, por defecto `14120`) ya está ocupado (solo modo `gateway`). Elige otro puerto o para lo que lo esté usando.
@@ -290,9 +325,9 @@ pnpm build       # esbuild bundle → dist/index.js
 ```
 src/
 ├── domain/          # lógica pura + puertos (sin I/O, sin imports de infrastructure)
-│   ├── entities/    #   Fail2banEvent, IncomingUpdate, CounterState, TelegramMessage
+│   ├── entities/    #   Fail2banEvent, IncomingUpdate, CounterState, Message
 │   ├── ports/       #   Notifier, UpdateSource, EventSource, CounterStore, Logger
-│   └── services/    #   parse-fail2ban-line, shutdown-suppressor, counter-rules, message-format, format-time
+│   └── services/    #   parse-fail2ban-line, shutdown-suppressor, counter-rules, batch-*, message-templates, format-time
 ├── application/     # casos de uso (solo dependen de domain)
 │   ├── notify-fail2ban-events.ts
 │   ├── handle-command.ts
@@ -303,16 +338,17 @@ src/
 │   ├── config/env.ts
 │   ├── logging/logger.ts
 │   ├── fail2ban/tail-log-source.ts
-│   ├── telegram/{direct,gateway}/…
+│   ├── telegram/{direct,gateway}/…   # Bot API y tg-gateway
+│   ├── discord/…                     # gateway de Discord
 │   └── persistence/{file,postgres}-counter-store.ts
 └── index.ts         # composition root: elige adaptadores según la config, monta y arranca
 ```
 
-El flujo: `tail-log-source` emite eventos → `notify-fail2ban-events` aplica el supresor de apagado, las reglas del contador y las plantillas → un adaptador `Notifier` los envía. Los updates entrantes → `handle-command`. El composition root inyecta los adaptadores `direct` o `gateway` según `TRANSPORT`.
+El flujo: `tail-log-source` emite eventos → `notify-fail2ban-events` aplica el supresor de apagado, las reglas del contador y las plantillas → un adaptador `Notifier` los envía. Los updates entrantes → `handle-command`. El composition root elige plataforma, plantillas, notificador y fuente de updates según `PLATFORM` (y `TRANSPORT` dentro de Telegram). El puerto `Notifier` no conoce destinos ni formatos: cada adaptador guarda su destino (chat y tema en Telegram, canal en Discord) y traduce el teclado neutro a su API.
 
 ### Tests
 
-`pnpm test` ejecuta tests unitarios de la lógica pura del dominio y tests de integración de cada adaptador contra **servidores HTTP falsos locales** — nunca contactan con Telegram. Un test de extremo a extremo escribe un log de fail2ban temporal, ejecuta el tail real y comprueba el payload HTTP exacto que sale por ambos adaptadores.
+`pnpm test` ejecuta tests unitarios de la lógica pura del dominio y tests de integración de cada adaptador contra **servidores HTTP falsos locales** — nunca contactan con Telegram ni con Discord. Un test de extremo a extremo escribe un log de fail2ban temporal, ejecuta el tail real y comprueba el payload HTTP exacto que sale por ambos adaptadores.
 
 ---
 
@@ -320,6 +356,9 @@ El flujo: `tail-log-source` emite eventos → `notify-fail2ban-events` aplica el
 
 - **No se parsean direcciones IPv6.** Igual que el bot original, el patrón de la línea solo captura `[0-9.]+`, así que un bloqueo IPv6 quedaría truncado (p. ej. `2001` de `2001:db8::1`).
 - **`gateway` ignora `TELEGRAM_TOPIC_ID`** (ver arriba).
+- **Discord no tiene temas:** con `PLATFORM=discord` los avisos van al canal configurado (`DISCORD_CHANNEL`) y `/chat_id` muestra el id del canal y del usuario, no un id de tema.
+- **Discord limita los mensajes a 2000 caracteres:** el resumen por lotes se trocea con ese límite; los avisos individuales nunca lo alcanzan.
+- **Con `DISCORD_RECEIVE=false`** no hay comandos ni botones: los mensajes salen sin teclado.
 - **"Última acción" muestra `-`** cuando todavía no ha habido ningún evento.
 - El contador **no** es un registro de seguridad; solo refleja lo que fail2ban reporta en su log.
 

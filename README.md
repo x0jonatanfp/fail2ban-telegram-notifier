@@ -7,8 +7,8 @@
 [![TypeScript](https://img.shields.io/badge/built_with-TypeScript-3178C6)]()
 [![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)]()
 
-**Get fail2ban bans and unbans in Telegram, in real time.**
-**Zero runtime dependencies. Two transports. Runs on plain Node.js.**
+**Get fail2ban bans and unbans in Telegram or Discord, in real time.**
+**Zero runtime dependencies. Three transports. Runs on plain Node.js.**
 
 </div>
 
@@ -25,7 +25,7 @@
 - **No false unbans** — suppresses the mass of `Unban` lines fail2ban emits when it shuts down or restarts.
 - **Ban counter** — per-day, reoffenders and total, with an automatic reset at local midnight and a manual reset button.
 - **Slash commands** — `/f2b` (settings), `/chat_id` (find your chat/topic ids), `/start`, `/help`.
-- **Two transports** — talk to Telegram directly through the Bot API, or through a local [`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway), a local Telegram gateway.
+- **Two platforms** — Telegram (Bot API directly or a [`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway)) or Discord (through a local gateway). Pick one with `PLATFORM`; messages adapt to each: HTML with spoilers on Telegram, Markdown with `||spoiler||` and `f2b:*` buttons on Discord.
 - **Plug-and-play storage** — the counter lives in a JSON file by default (no database); PostgreSQL is optional.
 - **Bilingual messages** — Spanish (default) and English.
 - **Tiny and dependency-free** — no runtime dependencies; logs to stdout/stderr so systemd/journald captures them.
@@ -35,7 +35,7 @@
 ## Requirements
 
 - **Node.js >= 22.18.0** for development (it runs the TypeScript source directly using Node's built-in experimental TypeScript transform). The compiled artifact needs **Node.js >= 22**. Development tooling uses TypeScript 7.0.2 with the TypeScript 6 API for `typescript-eslint`.
-- A Telegram **bot token** (for the `direct` transport) or a running **[`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway)** (a local Telegram gateway).
+- A Telegram **bot token** (for the `direct` transport), a running **[`tg-gateway`](https://github.com/x0jonatanfp/tg-gateway)** (a local Telegram gateway), or a local **Discord gateway** (see [Discord](#discord-discord-gateway)).
 - **fail2ban** installed and writing to a log file (default `/var/log/fail2ban.log`).
 
 ---
@@ -78,7 +78,8 @@ All configuration is done through environment variables (see [`.env.example`](.e
 
 | Variable | Default | Description |
 |---|---|---|
-| `TRANSPORT` | `direct` | `direct` (Bot API) or `gateway` (local tg-gateway). |
+| `PLATFORM` | `telegram` | `telegram` or `discord`. Only the chosen platform's variables are validated and used. |
+| `TRANSPORT` | `direct` | With `PLATFORM=telegram` only: `direct` (Bot API) or `gateway` (local tg-gateway). |
 | `TELEGRAM_CHAT_ID` | — | **Required.** Chat/group where notifications are sent. |
 | `TELEGRAM_TOPIC_ID` | — | Forum topic id. Only applied in `direct` (see limitations). |
 | `TELEGRAM_PARSE_MODE` | `HTML` | Message parse mode. |
@@ -100,6 +101,15 @@ All configuration is done through environment variables (see [`.env.example`](.e
 | `WEBHOOK_HOST` | `127.0.0.1` | Interface where this bot listens for forwarded updates. |
 | `WEBHOOK_PORT` | `14120` | Port where this bot listens for forwarded updates. |
 | `GATEWAY_REREGISTER_MS` | `60000` | How often to re-register commands in the gateway (the gateway does not persist handlers). `0` disables it. |
+
+### Platform: `discord` (Discord gateway)
+
+| Variable | Default | Description |
+|---|---|---|
+| `DISCORD_GATEWAY_URL` | `http://127.0.0.1:4006` | Base URL of the Discord gateway. |
+| `DISCORD_CHANNEL` | `general` | Logical gateway channel where alerts are posted. |
+| `DISCORD_RECEIVE` | `true` | `false` keeps the bot send-only: no webhook is started and messages go out without buttons. |
+| `WEBHOOK_HOST` / `WEBHOOK_PORT` | `127.0.0.1` / `14120` | Same as Telegram: where this bot listens for forwarded updates (`POST /discord-update`). |
 
 ### fail2ban
 
@@ -183,6 +193,30 @@ FAIL2BAN_LOG_PATH=/var/log/fail2ban.log
 
 No bot token is needed in this mode: the gateway holds it. Make sure the gateway can reach `WEBHOOK_HOST:WEBHOOK_PORT` and that this bot can reach `TG_GATEWAY_URL`.
 
+### Discord (`discord-gateway`)
+
+With `PLATFORM=discord` the bot posts through the Discord gateway (`/api/send`) and, when `DISCORD_RECEIVE=true`, receives commands and button presses on `POST /discord-update` (same `WEBHOOK_HOST`/`WEBHOOK_PORT`). Route three things in the gateway to that URL:
+
+| Gateway route | Target |
+|---|---|
+| `command:/f2b` | `http://127.0.0.1:14120/discord-update` |
+| `command:/chat_id` | `http://127.0.0.1:14120/discord-update` |
+| `button:f2b` | `http://127.0.0.1:14120/discord-update` |
+
+Button ids carry an ownership prefix (`f2b:show_counter`, `f2b:not_touch`, `f2b:noop:1`), so `button:f2b` routing does not collide with other bots on the same gateway.
+
+```dotenv
+PLATFORM=discord
+DISCORD_GATEWAY_URL=http://127.0.0.1:4006
+DISCORD_CHANNEL=general
+DISCORD_RECEIVE=true
+WEBHOOK_HOST=127.0.0.1
+WEBHOOK_PORT=14120
+FAIL2BAN_LOG_PATH=/var/log/fail2ban.log
+```
+
+No Discord token is needed: the gateway holds it. With `DISCORD_RECEIVE=false` the bot only sends alerts — no commands, no buttons — and opens no port.
+
 ---
 
 ## Counter semantics
@@ -210,7 +244,7 @@ With `NOTIFY_MODE=batch`, bans and unbans accumulate and one single-line summary
 
 The header is always `📊 Last hour` (never clock times), and it is a single fixed text: after a restart, an early flush (`BATCH_MAX_EVENTS`) or a retry it refers to the period since the previous summary.
 
-With `BATCH_SHOW_IPS=true` each jail gets its IPs as spoilers on the same line; over-long summaries split into several ≤ 4096-character single-line messages. A window with no (visible) events sends nothing; with `NOTIFY_UNBANS=off` the `🌐 …` segment is omitted. Jails in `NOTIFY_INSTANT_JAILS` skip the batch and keep the instant format (and are not counted in the summary). Log-rotation notices stay instant in both modes, and `F2B_IGNORE_JAILS` / `F2B_IGNORE_IPS` / `F2B_SUPPRESS_SHUTDOWN_FLUSH` apply before batching, as before.
+With `BATCH_SHOW_IPS=true` each jail gets its IPs as spoilers on the same line; over-long summaries split into several single-line messages within the platform limit (4096 characters on Telegram, 2000 on Discord). A window with no (visible) events sends nothing; with `NOTIFY_UNBANS=off` the `🌐 …` segment is omitted. Jails in `NOTIFY_INSTANT_JAILS` skip the batch and keep the instant format (and are not counted in the summary). Log-rotation notices stay instant in both modes, and `F2B_IGNORE_JAILS` / `F2B_IGNORE_IPS` / `F2B_SUPPRESS_SHUTDOWN_FLUSH` apply before batching, as before.
 
 The counter is updated once per successfully sent summary with all its bans (same rule as instant: a failed send does not touch the counter). On send failure the batch is kept for the next window; the in-memory buffer is capped (oldest events dropped) so a sustained outage cannot grow without bound.
 
@@ -263,6 +297,7 @@ The counter is updated once per successfully sent summary with all its bans (sam
 
 - **It exits immediately with `Configuración inválida: ...`.** The message lists every missing or invalid variable, one per line. `TELEGRAM_CHAT_ID` is always required; `TELEGRAM_BOT_TOKEN` is required only for `TRANSPORT=direct`.
 - **No messages arrive (`direct`).** Check `TELEGRAM_CHAT_ID` (use `/chat_id`), that the token is valid, and that the bot can post in that chat (it must be a member; for groups you may need to disable privacy mode or make it admin). Telegram errors (`429`, `4xx`, `5xx`) are logged.
+- **No messages arrive (`discord`).** Check that the Discord gateway answers on `DISCORD_GATEWAY_URL` and that `DISCORD_CHANNEL` exists; gateway errors (`400`, `502`) are logged and leave the counter untouched. If it ignores `/f2b`, the `command:/f2b`, `command:/chat_id` and `button:f2b` routes are missing or `DISCORD_RECEIVE=false`.
 - **No messages arrive (`gateway`).** The bot must reach `TG_GATEWAY_URL` (loopback) and the gateway must reach `WEBHOOK_HOST:WEBHOOK_PORT`. The gateway does not persist handlers, so the bot re-registers every `GATEWAY_REREGISTER_MS`; repeated `Error registrando handler en el gateway.` means the gateway is down or the URL is wrong.
 - **`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` when running the source.** Running `node src/index.ts` directly needs Node's transform flag; use `pnpm dev` / `pnpm start` (which set it) instead, or run the compiled bundle (`pnpm build && node dist/index.js`).
 - **`Fallo al arrancar: ... EADDRINUSE ...`.** The webhook port (`WEBHOOK_PORT`, default `14120`) is already in use (`gateway` mode only). Pick another port or stop whatever holds it.
@@ -290,9 +325,9 @@ pnpm build       # esbuild bundle → dist/index.js
 ```
 src/
 ├── domain/          # pure logic + ports (no I/O, no infrastructure imports)
-│   ├── entities/    #   Fail2banEvent, IncomingUpdate, CounterState, TelegramMessage
+│   ├── entities/    #   Fail2banEvent, IncomingUpdate, CounterState, Message
 │   ├── ports/       #   Notifier, UpdateSource, EventSource, CounterStore, Logger
-│   └── services/    #   parse-fail2ban-line, shutdown-suppressor, counter-rules, message-format, format-time
+│   └── services/    #   parse-fail2ban-line, shutdown-suppressor, counter-rules, batch-*, message-templates, format-time
 ├── application/     # use cases (depend only on domain)
 │   ├── notify-fail2ban-events.ts
 │   ├── handle-command.ts
@@ -303,16 +338,17 @@ src/
 │   ├── config/env.ts
 │   ├── logging/logger.ts
 │   ├── fail2ban/tail-log-source.ts
-│   ├── telegram/{direct,gateway}/…
+│   ├── telegram/{direct,gateway}/…   # Bot API and tg-gateway
+│   ├── discord/…                     # Discord gateway
 │   └── persistence/{file,postgres}-counter-store.ts
 └── index.ts         # composition root: picks adapters from config, wires and starts
 ```
 
-The flow: `tail-log-source` emits events → `notify-fail2ban-events` applies the shutdown suppressor, the counter rules and the message templates → a `Notifier` adapter sends them. Incoming updates → `handle-command`. The composition root injects the `direct` or `gateway` adapters based on `TRANSPORT`.
+The flow: `tail-log-source` emits events → `notify-fail2ban-events` applies the shutdown suppressor, the counter rules and the message templates → a `Notifier` adapter sends them. Incoming updates → `handle-command`. The composition root picks platform, templates, notifier and update source from `PLATFORM` (and `TRANSPORT` inside Telegram). The `Notifier` port knows neither destinations nor formats: each adapter holds its own destination (chat and topic on Telegram, channel on Discord) and translates the neutral keyboard to its API.
 
 ### Tests
 
-`pnpm test` runs unit tests for the pure domain logic and integration tests for every adapter against **local fake HTTP servers** — they never contact Telegram. An end-to-end test writes a temporary fail2ban log, runs the real tail, and asserts the exact HTTP payload that leaves through both adapters.
+`pnpm test` runs unit tests for the pure domain logic and integration tests for every adapter against **local fake HTTP servers** — they never contact Telegram or Discord. An end-to-end test writes a temporary fail2ban log, runs the real tail, and asserts the exact HTTP payload that leaves through both adapters.
 
 ---
 
@@ -320,6 +356,9 @@ The flow: `tail-log-source` emits events → `notify-fail2ban-events` applies th
 
 - **IPv6 addresses are not parsed.** Like the original bot, the log line pattern only captures `[0-9.]+`, so an IPv6 ban would be truncated (e.g. `2001` from `2001:db8::1`).
 - **`gateway` ignores `TELEGRAM_TOPIC_ID`** (see above).
+- **Discord has no topics:** with `PLATFORM=discord` alerts go to the configured `DISCORD_CHANNEL` and `/chat_id` shows the channel and user ids, not a topic id.
+- **Discord caps messages at 2000 characters:** batch summaries split on that limit; single alerts never reach it.
+- **With `DISCORD_RECEIVE=false`** there are no commands or buttons: messages go out without a keyboard.
 - **"Last action" shows `-`** when there has been no event yet.
 - The counter is **not** a security log; it only mirrors what fail2ban reports on its log.
 
