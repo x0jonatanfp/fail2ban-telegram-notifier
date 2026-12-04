@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.0.0](https://github.com/x0jonatanfp/fail2ban-notifier/compare/v2.1.0...v3.0.0) (2026-12-04)
+
+### ⚠ BREAKING CHANGES
+
+* el paquete y el repositorio se llaman fail2ban-notifier; quien lo clone o lo instale por el nombre viejo tiene que usar el nuevo (GitHub redirige el repo antiguo), y la unidad de ejemplo y su fichero de entorno pasan a /opt/fail2ban-notifier y /etc/fail2ban-notifier.env
+
+### Features
+
+* pasa a llamarse fail2ban-notifier ([ae0ebbe](https://github.com/x0jonatanfp/fail2ban-notifier/commit/ae0ebbe57bdbffc5d6ca1fb9f63883b41a1e66c9))
+
 ## [2.1.0](https://github.com/x0jonatanfp/fail2ban-telegram-notifier/compare/v2.0.0...v2.1.0) (2026-12-04)
 
 ### Features
