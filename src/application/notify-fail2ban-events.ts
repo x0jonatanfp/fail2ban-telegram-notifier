@@ -2,7 +2,7 @@ import type { LogEvent } from "../domain/ports/event-source.ts";
 import type { NotifierPort } from "../domain/ports/notifier.ts";
 import type { CounterStorePort } from "../domain/ports/counter-store.ts";
 import type { LoggerPort } from "../domain/ports/logger.ts";
-import type { MessageTemplates } from "../domain/services/message-format.ts";
+import type { MessageTemplates } from "../domain/services/message-templates.ts";
 import { parseFail2banLine } from "../domain/services/parse-fail2ban-line.ts";
 import { ShutdownSuppressor } from "../domain/services/shutdown-suppressor.ts";
 import { applyBan } from "../domain/services/counter-rules.ts";
@@ -19,8 +19,6 @@ export interface NotifyFail2banEventsDeps {
   counterStore: CounterStorePort;
   messages: MessageTemplates;
   logger: LoggerPort;
-  chatId: string;
-  threadId?: number;
   repeatOffenderJails: ReadonlySet<string>;
   ignoreJails: ReadonlySet<string>;
   ignoreIps: ReadonlySet<string>;
@@ -220,7 +218,7 @@ export class NotifyFail2banEventsUseCase {
     }
     try {
       for (const text of texts) {
-        await this.deps.notifier.sendMessage(this.deps.chatId, text, this.sendOptions());
+        await this.deps.notifier.sendMessage(text);
       }
     } catch (error) {
       this.deps.logger.error("Error enviando el resumen del lote; se reintentará.", {
@@ -259,7 +257,7 @@ export class NotifyFail2banEventsUseCase {
         ? this.deps.messages.repeatOffenderBan(ip, jail)
         : this.deps.messages.ban(ip, jail);
 
-      await this.deps.notifier.sendMessage(this.deps.chatId, text, this.sendOptions());
+      await this.deps.notifier.sendMessage(text);
 
       const next = applyBan(state, jail, this.deps.repeatOffenderJails, at);
       await this.deps.counterStore.save(next);
@@ -280,7 +278,7 @@ export class NotifyFail2banEventsUseCase {
   private async sendUnban(ip: string, jail: string): Promise<void> {
     try {
       const text = this.deps.messages.unban(ip, jail);
-      await this.deps.notifier.sendMessage(this.deps.chatId, text, this.sendOptions());
+      await this.deps.notifier.sendMessage(text);
       this.deps.logger.info("IP desbloqueada.", { ip, jail });
     } catch (error) {
       this.deps.logger.error("Error enviando mensaje de unban.", {
@@ -297,7 +295,7 @@ export class NotifyFail2banEventsUseCase {
         reason === "size"
           ? this.deps.messages.logRotationSize()
           : this.deps.messages.logRotationInode();
-      await this.deps.notifier.sendMessage(this.deps.chatId, text, this.sendOptions());
+      await this.deps.notifier.sendMessage(text);
       this.deps.logger.info("Aviso de rotación de log enviado.", { reason });
     } catch (error) {
       this.deps.logger.error("Error enviando aviso de rotación.", {
@@ -307,7 +305,4 @@ export class NotifyFail2banEventsUseCase {
     }
   }
 
-  private sendOptions(): { threadId?: number } {
-    return this.deps.threadId !== undefined ? { threadId: this.deps.threadId } : {};
-  }
 }

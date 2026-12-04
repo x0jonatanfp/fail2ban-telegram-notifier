@@ -23,21 +23,26 @@ describe("GatewayNotifier (contrato verificado del tg-gateway)", () => {
     const server = await withServer((_url, response) =>
       jsonResponse(response, 200, { ok: true, result: { chatId: 1, messageId: 42 } }),
     );
-    const notifier = new GatewayNotifier({ gatewayUrl: server.url, parseMode: "HTML" });
-
-    const result = await notifier.sendMessage("CHAT", "hola", {
-      replyMarkup: { inline_keyboard: [] },
-      threadId: 5, // el gateway lo ignora: no debe aparecer en el body
+    const notifier = new GatewayNotifier({
+      gatewayUrl: server.url,
+      chatId: "CHAT",
+      parseMode: "HTML",
     });
 
-    expect(result).toEqual({ messageId: 42 });
+    const result = await notifier.sendMessage("hola", {
+      keyboard: { rows: [[{ label: "📊 ¡Mostrar valores!", id: "show_counter" }]] },
+    });
+
+    expect(result).toEqual({ messageId: "42" });
     const request = server.requests[0];
     expect(request?.url).toBe("/api/send");
     expect(request?.body).toEqual({
       chat_id: "CHAT",
       text: "hola",
       parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [] },
+      reply_markup: {
+        inline_keyboard: [[{ text: "📊 ¡Mostrar valores!", callback_data: "show_counter" }]],
+      },
     });
     expect(request?.body).not.toHaveProperty("message_thread_id");
   });
@@ -46,25 +51,37 @@ describe("GatewayNotifier (contrato verificado del tg-gateway)", () => {
     const server = await withServer((_url, response) =>
       jsonResponse(response, 502, { ok: false, error: "Telegram rechazó el envío" }),
     );
-    const notifier = new GatewayNotifier({ gatewayUrl: server.url, parseMode: "HTML" });
-    await expect(notifier.sendMessage("CHAT", "hola")).rejects.toThrowError(/502|rechazó/);
+    const notifier = new GatewayNotifier({
+      gatewayUrl: server.url,
+      chatId: "CHAT",
+      parseMode: "HTML",
+    });
+    await expect(notifier.sendMessage("hola")).rejects.toThrowError(/502|rechazó/);
   });
 
   it("lanza con 500 {ok:false}", async () => {
     const server = await withServer((_url, response) =>
       jsonResponse(response, 500, { ok: false, error: "boom" }),
     );
-    const notifier = new GatewayNotifier({ gatewayUrl: server.url, parseMode: "HTML" });
-    await expect(notifier.sendMessage("CHAT", "hola")).rejects.toThrowError(/boom/);
+    const notifier = new GatewayNotifier({
+      gatewayUrl: server.url,
+      chatId: "CHAT",
+      parseMode: "HTML",
+    });
+    await expect(notifier.sendMessage("hola")).rejects.toThrowError(/boom/);
   });
 
-  it("deleteMessage, answerCallback y editReplyMarkup usan las rutas y claves correctas", async () => {
+  it("deleteMessage, answerCallback y editKeyboard usan las rutas y claves correctas", async () => {
     const server = await withServer((_url, response) => jsonResponse(response, 200, { ok: true }));
-    const notifier = new GatewayNotifier({ gatewayUrl: server.url, parseMode: "HTML" });
+    const notifier = new GatewayNotifier({
+      gatewayUrl: server.url,
+      chatId: "CHAT",
+      parseMode: "HTML",
+    });
 
-    await notifier.deleteMessage("CHAT", 10);
+    await notifier.deleteMessage("10");
     await notifier.answerCallback("cb", "");
-    await notifier.editReplyMarkup("CHAT", 10, { inline_keyboard: [] });
+    await notifier.editKeyboard("10", { rows: [] });
 
     expect(server.requests.map((r) => r.url)).toEqual([
       "/api/delete-message",

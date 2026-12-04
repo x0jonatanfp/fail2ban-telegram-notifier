@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NotifyFail2banEventsUseCase } from "../../src/application/notify-fail2ban-events.ts";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import { getTelegramMessages } from "../../src/infrastructure/telegram/message-format.ts";
 import { createTestLogger, FakeNotifier, InMemoryCounterStore } from "../test/helpers.ts";
 
 describe("NotifyFail2banEventsUseCase (regresión instant por defecto)", () => {
@@ -10,15 +10,13 @@ describe("NotifyFail2banEventsUseCase (regresión instant por defecto)", () => {
     const useCase = new NotifyFail2banEventsUseCase({
       notifier,
       counterStore,
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       repeatOffenderJails: new Set(["recidive"]),
       ignoreJails: new Set(),
       ignoreIps: new Set(),
       suppressShutdownFlush: true,
       now: () => new Date(2026, 9, 10, 12, 34, 56),
-      // Sin `notifyMode`: debe comportarse como `instant`.
     });
 
     await useCase.handle({

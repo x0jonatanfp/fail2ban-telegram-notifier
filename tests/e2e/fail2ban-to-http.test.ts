@@ -7,7 +7,7 @@ import { DirectNotifier } from "../../src/infrastructure/telegram/direct/direct-
 import { GatewayNotifier } from "../../src/infrastructure/telegram/gateway/gateway-notifier.ts";
 import { FileCounterStore } from "../../src/infrastructure/persistence/file-counter-store.ts";
 import { NotifyFail2banEventsUseCase } from "../../src/application/notify-fail2ban-events.ts";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import { getTelegramMessages } from "../../src/infrastructure/telegram/message-format.ts";
 import type { NotifierPort } from "../../src/domain/ports/notifier.ts";
 import {
   createTestLogger,
@@ -51,9 +51,8 @@ async function scenario(pick: (server: FakeServer) => NotifierPort) {
   const useCase = new NotifyFail2banEventsUseCase({
     notifier,
     counterStore,
-    messages: getMessages("es"),
+    messages: getTelegramMessages("es"),
     logger: createTestLogger(),
-    chatId: "CHAT",
     repeatOffenderJails: new Set(["recidive"]),
     ignoreJails: new Set(),
     ignoreIps: new Set(),
@@ -93,7 +92,12 @@ describe("e2e: fail2ban → adaptador → servidor HTTP local", () => {
   it("TRANSPORT=direct: el mensaje sale por la Bot API falsa", async () => {
     const { server, counterStore, afterFlush } = await scenario(
       (fake) =>
-        new DirectNotifier({ token: "TOKEN", apiBaseUrl: fake.url, parseMode: "HTML" }),
+        new DirectNotifier({
+          token: "TOKEN",
+          apiBaseUrl: fake.url,
+          chatId: "CHAT",
+          parseMode: "HTML",
+        }),
     );
 
     console.log("[e2e direct] peticiones recibidas:", JSON.stringify(server.requests, null, 2));
@@ -114,7 +118,8 @@ describe("e2e: fail2ban → adaptador → servidor HTTP local", () => {
 
   it("TRANSPORT=gateway: el mensaje sale por /api/send del gateway falso", async () => {
     const { server, counterStore, afterFlush } = await scenario(
-      (fake) => new GatewayNotifier({ gatewayUrl: fake.url, parseMode: "HTML" }),
+      (fake) =>
+        new GatewayNotifier({ gatewayUrl: fake.url, chatId: "CHAT", parseMode: "HTML" }),
     );
 
     console.log("[e2e gateway] peticiones recibidas:", JSON.stringify(server.requests, null, 2));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ResetCounterUseCase } from "../../src/application/reset-counter.ts";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import { getTelegramMessages } from "../../src/infrastructure/telegram/message-format.ts";
 import { createTestLogger, FakeNotifier, InMemoryCounterStore } from "../test/helpers.ts";
 
 describe("ResetCounterUseCase", () => {
@@ -15,9 +15,8 @@ describe("ResetCounterUseCase", () => {
     const useCase = new ResetCounterUseCase({
       notifier,
       counterStore,
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       now: () => new Date(2026, 9, 10, 0, 0, 0),
     });
 
@@ -31,29 +30,12 @@ describe("ResetCounterUseCase", () => {
     });
     expect(counterStore.state).toEqual(result.next);
     expect(notifier.sent[0]?.text).toBe("<b>🔄 ¡CONTADOR REINICIADO!</b>");
-    expect(notifier.sent[0]?.options?.replyMarkup).toEqual({
-      inline_keyboard: [
-        [{ text: "📊 Diarios: 3", callback_data: "noop" }],
-        [{ text: "🚫 Reincidentes: 2", callback_data: "noop" }],
-        [{ text: "🔒 Totales: 13", callback_data: "noop" }],
+    expect(notifier.sent[0]?.options?.keyboard).toEqual({
+      rows: [
+        [{ label: "📊 Diarios: 3", id: "noop" }],
+        [{ label: "🚫 Reincidentes: 2", id: "noop" }],
+        [{ label: "🔒 Totales: 13", id: "noop" }],
       ],
     });
-  });
-
-  it("pasa el threadId al enviar el mensaje de reinicio", async () => {
-    const notifier = new FakeNotifier();
-    const useCase = new ResetCounterUseCase({
-      notifier,
-      counterStore: new InMemoryCounterStore(),
-      messages: getMessages("es"),
-      logger: createTestLogger(),
-      chatId: "CHAT",
-      threadId: 9,
-      now: () => new Date(2026, 9, 10, 0, 0, 0),
-    });
-
-    await useCase.execute();
-
-    expect(notifier.sent[0]?.options?.threadId).toBe(9);
   });
 });

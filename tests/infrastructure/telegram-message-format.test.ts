@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import {
+  getTelegramMessages,
+  TELEGRAM_MAX_MESSAGE_LEN,
+} from "../../src/infrastructure/telegram/message-format.ts";
 
-const es = getMessages("es");
-const en = getMessages("en");
+const es = getTelegramMessages("es");
+const en = getTelegramMessages("en");
 
 describe("message-format (es: paridad byte a byte, salvo el aviso de reincidente)", () => {
   it("ban normal (f2b.py:115)", () => {
@@ -35,10 +38,10 @@ describe("message-format (es: paridad byte a byte, salvo el aviso de reincidente
   it("título y teclado de /f2b (f2b.py:135-143)", () => {
     expect(es.configTitle()).toBe("🛠️ <b>Configuración F2B</b>");
     expect(es.configKeyboard()).toEqual({
-      inline_keyboard: [
+      rows: [
         [
-          { text: "📊 ¡Mostrar valores!", callback_data: "show_counter" },
-          { text: "⚠️ ¡No tocar!", callback_data: "not_touch" },
+          { label: "📊 ¡Mostrar valores!", id: "show_counter" },
+          { label: "⚠️ ¡No tocar!", id: "not_touch" },
         ],
       ],
     });
@@ -49,11 +52,11 @@ describe("message-format (es: paridad byte a byte, salvo el aviso de reincidente
     expect(
       es.counterKeyboard({ daily: 3, repeatOffenders: 1, total: 10, last: "12:34:56" }),
     ).toEqual({
-      inline_keyboard: [
-        [{ text: "📈 Diarios: 3", callback_data: "noop" }],
-        [{ text: "🚫 Reincidentes: 1", callback_data: "noop" }],
-        [{ text: "🔒 Totales: 10", callback_data: "noop" }],
-        [{ text: "⏲️ Última acción: 12:34:56", callback_data: "noop" }],
+      rows: [
+        [{ label: "📈 Diarios: 3", id: "noop" }],
+        [{ label: "🚫 Reincidentes: 1", id: "noop" }],
+        [{ label: "🔒 Totales: 10", id: "noop" }],
+        [{ label: "⏲️ Última acción: 12:34:56", id: "noop" }],
       ],
     });
   });
@@ -65,22 +68,22 @@ describe("message-format (es: paridad byte a byte, salvo el aviso de reincidente
       total: 0,
       last: null,
     });
-    expect(keyboard.inline_keyboard[3]?.[0]?.text).toBe("⏲️ Última acción: -");
+    expect(keyboard.rows[3]?.[0]?.label).toBe("⏲️ Última acción: -");
   });
 
   it("título y teclado de reinicio (f2b.py:192-200)", () => {
     expect(es.resetTitle()).toBe("<b>🔄 ¡CONTADOR REINICIADO!</b>");
     expect(es.resetKeyboard({ daily: 3, repeatOffenders: 1, total: 10 })).toEqual({
-      inline_keyboard: [
-        [{ text: "📊 Diarios: 3", callback_data: "noop" }],
-        [{ text: "🚫 Reincidentes: 1", callback_data: "noop" }],
-        [{ text: "🔒 Totales: 10", callback_data: "noop" }],
+      rows: [
+        [{ label: "📊 Diarios: 3", id: "noop" }],
+        [{ label: "🚫 Reincidentes: 1", id: "noop" }],
+        [{ label: "🔒 Totales: 10", id: "noop" }],
       ],
     });
   });
 
   it("/chat_id sin tema (user.py:18-23)", () => {
-    expect(es.chatIds({ userId: 42, chatId: "-100999" })).toBe(
+    expect(es.chatIds({ userId: "42", chatId: "-100999" })).toBe(
       "👤 <b>Tu User ID:</b> <span class='tg-spoiler'>42</span>\n" +
         "💬 <b>Chat/Grupo ID:</b> <span class='tg-spoiler'>-100999</span>\n" +
         "🔍 <b>¡Guárdalo de forma segura!</b> 🔒",
@@ -88,7 +91,7 @@ describe("message-format (es: paridad byte a byte, salvo el aviso de reincidente
   });
 
   it("/chat_id con tema", () => {
-    expect(es.chatIds({ userId: 42, chatId: "-100999", threadId: 7 })).toBe(
+    expect(es.chatIds({ userId: "42", chatId: "-100999", threadId: "7" })).toBe(
       "👤 <b>Tu User ID:</b> <span class='tg-spoiler'>42</span>\n" +
         "💬 <b>Chat/Grupo ID:</b> <span class='tg-spoiler'>-100999</span>" +
         "\n📂 <b>ID del Tema:</b> <span class='tg-spoiler'>7</span>\n" +
@@ -112,6 +115,11 @@ describe("message-format (es: paridad byte a byte, salvo el aviso de reincidente
     );
     expect(text).not.toContain("ID del Tema");
   });
+
+  it("declara el límite de 4096 caracteres de Telegram", () => {
+    expect(es.maxMessageLength).toBe(TELEGRAM_MAX_MESSAGE_LEN);
+    expect(en.maxMessageLength).toBe(4096);
+  });
 });
 
 describe("message-format (en: traducción)", () => {
@@ -129,10 +137,10 @@ describe("message-format (en: traducción)", () => {
     expect(en.logRotationInode()).toBe("<b>📂 Log file replaced, reopening...</b>");
     expect(en.configTitle()).toBe("🛠️ <b>F2B settings</b>");
     expect(en.configKeyboard()).toEqual({
-      inline_keyboard: [
+      rows: [
         [
-          { text: "📊 Show values!", callback_data: "show_counter" },
-          { text: "⚠️ Don't touch!", callback_data: "not_touch" },
+          { label: "📊 Show values!", id: "show_counter" },
+          { label: "⚠️ Don't touch!", id: "not_touch" },
         ],
       ],
     });
@@ -140,19 +148,19 @@ describe("message-format (en: traducción)", () => {
     expect(
       en.counterKeyboard({ daily: 3, repeatOffenders: 1, total: 10, last: "12:34:56" }),
     ).toEqual({
-      inline_keyboard: [
-        [{ text: "📈 Daily: 3", callback_data: "noop" }],
-        [{ text: "🚫 Reoffenders: 1", callback_data: "noop" }],
-        [{ text: "🔒 Total: 10", callback_data: "noop" }],
-        [{ text: "⏲️ Last action: 12:34:56", callback_data: "noop" }],
+      rows: [
+        [{ label: "📈 Daily: 3", id: "noop" }],
+        [{ label: "🚫 Reoffenders: 1", id: "noop" }],
+        [{ label: "🔒 Total: 10", id: "noop" }],
+        [{ label: "⏲️ Last action: 12:34:56", id: "noop" }],
       ],
     });
     expect(en.resetTitle()).toBe("<b>🔄 COUNTER RESET!</b>");
     expect(en.resetKeyboard({ daily: 3, repeatOffenders: 1, total: 10 })).toEqual({
-      inline_keyboard: [
-        [{ text: "📈 Daily: 3", callback_data: "noop" }],
-        [{ text: "🚫 Reoffenders: 1", callback_data: "noop" }],
-        [{ text: "🔒 Total: 10", callback_data: "noop" }],
+      rows: [
+        [{ label: "📈 Daily: 3", id: "noop" }],
+        [{ label: "🚫 Reoffenders: 1", id: "noop" }],
+        [{ label: "🔒 Total: 10", id: "noop" }],
       ],
     });
     expect(en.start()).toBe("Hi. Use /chat_id or /f2b.");
@@ -162,7 +170,7 @@ describe("message-format (en: traducción)", () => {
   });
 
   it("chat_id en inglés: con y sin tema, y con userId ausente", () => {
-    expect(en.chatIds({ userId: 42, chatId: "-100999", threadId: 7 })).toBe(
+    expect(en.chatIds({ userId: "42", chatId: "-100999", threadId: "7" })).toBe(
       "👤 <b>Your User ID:</b> <span class='tg-spoiler'>42</span>\n" +
         "💬 <b>Chat/Group ID:</b> <span class='tg-spoiler'>-100999</span>" +
         "\n📂 <b>Topic ID:</b> <span class='tg-spoiler'>7</span>\n" +

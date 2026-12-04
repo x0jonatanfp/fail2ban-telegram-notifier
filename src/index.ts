@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import type { AppConfig } from "./infrastructure/config/env.ts";
 import { ConfigError, loadConfig } from "./infrastructure/config/env.ts";
 import { createLogger } from "./infrastructure/logging/logger.ts";
@@ -8,9 +8,13 @@ import { DirectNotifier } from "./infrastructure/telegram/direct/direct-notifier
 import { PollerUpdateSource } from "./infrastructure/telegram/direct/poller-update-source.ts";
 import { GatewayNotifier } from "./infrastructure/telegram/gateway/gateway-notifier.ts";
 import { WebhookUpdateSource } from "./infrastructure/telegram/gateway/webhook-update-source.ts";
+import { getTelegramMessages } from "./infrastructure/telegram/message-format.ts";
+import { DiscordNotifier } from "./infrastructure/discord/discord-notifier.ts";
+import { DiscordWebhookUpdateSource } from "./infrastructure/discord/webhook-update-source.ts";
+import { getDiscordMessages } from "./infrastructure/discord/message-format.ts";
 import { FileCounterStore } from "./infrastructure/persistence/file-counter-store.ts";
 import { PostgresCounterStore } from "./infrastructure/persistence/postgres-counter-store.ts";
-import { getMessages } from "./domain/services/message-format.ts";
+import type { MessageTemplates } from "./domain/services/message-templates.ts";
 import type { CounterStorePort } from "./domain/ports/counter-store.ts";
 import type { NotifierPort } from "./domain/ports/notifier.ts";
 import type { UpdateSourcePort } from "./domain/ports/update-source.ts";
@@ -36,17 +40,35 @@ export interface Runtime {
   stop(): Promise<void>;
 }
 
+function createMessages(config: AppConfig): MessageTemplates {
+  return config.platform === "discord"
+    ? getDiscordMessages(config.messageLang)
+    : getTelegramMessages(config.messageLang);
+}
+
 function createNotifier(config: AppConfig): NotifierPort {
-  if (config.transport === "gateway") {
+  if (config.platform === "discord") {
+    return new DiscordNotifier({
+      gatewayUrl: config.discord.gatewayUrl,
+      channel: config.discord.channel,
+      buttons: config.discord.receive,
+    });
+  }
+
+  const telegram = config.telegram;
+  if (telegram.transport === "gateway") {
     return new GatewayNotifier({
-      gatewayUrl: config.gatewayUrl,
-      parseMode: config.parseMode,
+      gatewayUrl: telegram.gatewayUrl,
+      chatId: telegram.chatId,
+      parseMode: telegram.parseMode,
     });
   }
   return new DirectNotifier({
-    token: config.botToken ?? "",
-    apiBaseUrl: config.apiBaseUrl,
-    parseMode: config.parseMode,
+    token: telegram.botToken ?? "",
+    apiBaseUrl: telegram.apiBaseUrl,
+    chatId: telegram.chatId,
+    parseMode: telegram.parseMode,
+    ...(telegram.threadId !== undefined ? { threadId: telegram.threadId } : {}),
   });
 }
 
@@ -66,20 +88,30 @@ function createUpdateSource(
   config: AppConfig,
   logger: ReturnType<typeof createLogger>,
 ): UpdateSourcePort {
-  if (config.transport === "gateway") {
+  if (config.platform === "discord") {
+    return new DiscordWebhookUpdateSource({
+      host: config.webhookHost,
+      port: config.webhookPort,
+      receive: config.discord.receive,
+      logger,
+    });
+  }
+
+  const telegram = config.telegram;
+  if (telegram.transport === "gateway") {
     return new WebhookUpdateSource({
       host: config.webhookHost,
       port: config.webhookPort,
-      gatewayUrl: config.gatewayUrl,
+      gatewayUrl: telegram.gatewayUrl,
       commands: [...GATEWAY_COMMANDS],
-      reregisterMs: config.gatewayReregisterMs,
+      reregisterMs: telegram.gatewayReregisterMs,
       logger,
     });
   }
   return new PollerUpdateSource({
-    token: config.botToken ?? "",
-    apiBaseUrl: config.apiBaseUrl,
-    pollTimeoutSec: config.pollTimeoutSec,
+    token: telegram.botToken ?? "",
+    apiBaseUrl: telegram.apiBaseUrl,
+    pollTimeoutSec: telegram.pollTimeoutSec,
     logger,
   });
 }
@@ -89,7 +121,7 @@ export function createRuntime(config: AppConfig): Runtime {
     level: config.logLevel,
     ...(config.logFile !== undefined ? { file: config.logFile } : {}),
   });
-  const messages = getMessages(config.messageLang);
+  const messages = createMessages(config);
   const notifier = createNotifier(config);
   const { store, close } = createCounterStore(config, logger);
   const eventSource = new TailLogSource({
@@ -99,15 +131,11 @@ export function createRuntime(config: AppConfig): Runtime {
   });
   const updateSource = createUpdateSource(config, logger);
 
-  const threadId = config.threadId;
-
   const notifyEvents = new NotifyFail2banEventsUseCase({
     notifier,
     counterStore: store,
     messages,
     logger,
-    chatId: config.chatId,
-    ...(threadId !== undefined ? { threadId } : {}),
     repeatOffenderJails: new Set(config.repeatOffenderJails),
     ignoreJails: new Set(config.ignoreJails),
     ignoreIps: new Set(config.ignoreIps),
@@ -125,8 +153,6 @@ export function createRuntime(config: AppConfig): Runtime {
     counterStore: store,
     messages,
     logger,
-    chatId: config.chatId,
-    ...(threadId !== undefined ? { threadId } : {}),
     delay,
   });
   const resetCounter = new ResetCounterUseCase({
@@ -134,16 +160,12 @@ export function createRuntime(config: AppConfig): Runtime {
     counterStore: store,
     messages,
     logger,
-    chatId: config.chatId,
-    ...(threadId !== undefined ? { threadId } : {}),
     now: () => new Date(),
   });
   const handleCommand = new HandleCommandUseCase({
     notifier,
     messages,
     logger,
-    chatId: config.chatId,
-    ...(threadId !== undefined ? { threadId } : {}),
     showCounter,
     resetCounter,
     delay,
@@ -161,8 +183,8 @@ export function createRuntime(config: AppConfig): Runtime {
     async start(): Promise<void> {
       if (started) return;
       started = true;
-      logger.info("Arrancando fail2ban-telegram-notifier.", {
-        transport: config.transport,
+      logger.info("Arrancando fail2ban-notifier.", {
+        platform: config.platform,
         counterBackend: config.counterBackend,
         messageLang: config.messageLang,
         fail2banLogPath: config.fail2banLogPath,
@@ -199,10 +221,8 @@ function isMainModule(): boolean {
 }
 
 async function main(): Promise<void> {
-  try {
+  if (existsSync(".env")) {
     process.loadEnvFile();
-  } catch {
-    // No hay `.env`: se usan las variables del entorno tal cual.
   }
 
   let config: AppConfig;

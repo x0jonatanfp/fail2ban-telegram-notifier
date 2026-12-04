@@ -1,6 +1,7 @@
 import type { LogLevel } from "../../domain/ports/logger.ts";
-import type { MessageLang } from "../../domain/services/message-format.ts";
+import type { MessageLang } from "../../domain/services/message-templates.ts";
 
+export type Platform = "telegram" | "discord";
 export type Transport = "direct" | "gateway";
 export type CounterBackend = "file" | "postgres";
 export type NotifyMode = "instant" | "batch";
@@ -14,19 +15,28 @@ export interface DatabaseConfig {
   password: string;
 }
 
-export interface AppConfig {
+export interface TelegramConfig {
   transport: Transport;
   chatId: string;
   threadId?: number;
   parseMode: string;
-  messageLang: MessageLang;
   botToken?: string;
   apiBaseUrl: string;
   pollTimeoutSec: number;
   gatewayUrl: string;
+  gatewayReregisterMs: number;
+}
+
+export interface DiscordConfig {
+  gatewayUrl: string;
+  channel: string;
+  receive: boolean;
+}
+
+export interface CommonConfig {
+  messageLang: MessageLang;
   webhookHost: string;
   webhookPort: number;
-  gatewayReregisterMs: number;
   fail2banLogPath: string;
   repeatOffenderJails: string[];
   ignoreJails: string[];
@@ -45,6 +55,10 @@ export interface AppConfig {
   logLevel: LogLevel;
   logFile?: string;
 }
+
+export type AppConfig =
+  | (CommonConfig & { platform: "telegram"; telegram: TelegramConfig })
+  | (CommonConfig & { platform: "discord"; discord: DiscordConfig });
 
 export class ConfigError extends Error {
   constructor(message: string) {
@@ -142,6 +156,10 @@ class EnvReader {
     return value as T;
   }
 
+  has(key: string): boolean {
+    return this.env[key] !== undefined;
+  }
+
   list(key: string): string[] {
     const value = this.raw(key);
     if (value === undefined) return [];
@@ -152,33 +170,19 @@ class EnvReader {
   }
 }
 
-export function loadConfig(env: Env = process.env): AppConfig {
-  const reader = new EnvReader(env);
+function stripTrailingSlash(url: string): string {
+  return url.replace(/\/+$/, "");
+}
 
-  const transport = reader.enum("TRANSPORT", ["direct", "gateway"] as const, "direct");
-  const chatId = reader.required("TELEGRAM_CHAT_ID");
-  const threadId = reader.optionalInt("TELEGRAM_TOPIC_ID");
-  const parseMode = reader.str("TELEGRAM_PARSE_MODE", "HTML");
+function readCommon(reader: EnvReader): CommonConfig {
   const messageLang = reader.enum("MESSAGE_LANG", ["es", "en"] as const, "es");
-
-  const botToken =
-    transport === "direct"
-      ? reader.required("TELEGRAM_BOT_TOKEN")
-      : reader.optional("TELEGRAM_BOT_TOKEN");
-
-  const apiBaseUrl = reader.str("TELEGRAM_API_BASE_URL", "https://api.telegram.org").replace(/\/+$/, "");
-  const pollTimeoutSec = reader.int("TELEGRAM_POLL_TIMEOUT", 30, { min: 1 });
-
-  const gatewayUrl = reader.str("TG_GATEWAY_URL", "http://127.0.0.1:4000").replace(/\/+$/, "");
   const webhookHost = reader.str("WEBHOOK_HOST", "127.0.0.1");
   const webhookPort = reader.int("WEBHOOK_PORT", 14120, { min: 1, max: 65535 });
-  const gatewayReregisterMs = reader.int("GATEWAY_REREGISTER_MS", 60000, { min: 0 });
 
   const fail2banLogPath = reader.str("FAIL2BAN_LOG_PATH", "/var/log/fail2ban.log");
-  const repeatOffenderJails =
-    env.F2B_REPEAT_OFFENDER_JAILS !== undefined
-      ? reader.list("F2B_REPEAT_OFFENDER_JAILS")
-      : ["recidive"];
+  const repeatOffenderJails = reader.has("F2B_REPEAT_OFFENDER_JAILS")
+    ? reader.list("F2B_REPEAT_OFFENDER_JAILS")
+    : ["recidive"];
   const ignoreJails = reader.list("F2B_IGNORE_JAILS");
   const ignoreIps = reader.list("F2B_IGNORE_IPS");
   const suppressShutdownFlush = reader.bool("F2B_SUPPRESS_SHUTDOWN_FLUSH", true);
@@ -194,13 +198,13 @@ export function loadConfig(env: Env = process.env): AppConfig {
   const batchShowIps = reader.bool("BATCH_SHOW_IPS", false);
   const batchMaxEvents = reader.int("BATCH_MAX_EVENTS", 0, { min: 0 });
   const instantJails = reader.list("NOTIFY_INSTANT_JAILS");
-  const notifyUnbans = reader.enum("NOTIFY_UNBANS", ["count", "off", "list"] as const, "count");
-
-  const counterBackend = reader.enum(
-    "COUNTER_BACKEND",
-    ["file", "postgres"] as const,
-    "file",
+  const notifyUnbans = reader.enum(
+    "NOTIFY_UNBANS",
+    ["count", "off", "list"] as const,
+    "count",
   );
+
+  const counterBackend = reader.enum("COUNTER_BACKEND", ["file", "postgres"] as const, "file");
   const counterFile = reader.str("COUNTER_FILE", "./data/f2b-counter.json");
 
   const database: DatabaseConfig = {
@@ -214,25 +218,10 @@ export function loadConfig(env: Env = process.env): AppConfig {
   const logLevel = reader.enum("LOG_LEVEL", LOG_LEVELS, "info");
   const logFile = reader.optional("LOG_FILE");
 
-  if (reader.errors.length > 0) {
-    throw new ConfigError(
-      `Configuración inválida:\n- ${reader.errors.join("\n- ")}`,
-    );
-  }
-
   return {
-    transport,
-    chatId,
-    ...(threadId !== undefined ? { threadId } : {}),
-    parseMode,
     messageLang,
-    ...(botToken !== undefined ? { botToken } : {}),
-    apiBaseUrl,
-    pollTimeoutSec,
-    gatewayUrl,
     webhookHost,
     webhookPort,
-    gatewayReregisterMs,
     fail2banLogPath,
     repeatOffenderJails,
     ignoreJails,
@@ -251,4 +240,69 @@ export function loadConfig(env: Env = process.env): AppConfig {
     logLevel,
     ...(logFile !== undefined ? { logFile } : {}),
   };
+}
+
+function readTelegram(reader: EnvReader): TelegramConfig {
+  const transport = reader.enum("TRANSPORT", ["direct", "gateway"] as const, "direct");
+  const chatId = reader.required("TELEGRAM_CHAT_ID");
+  const threadId = reader.optionalInt("TELEGRAM_TOPIC_ID");
+  const parseMode = reader.str("TELEGRAM_PARSE_MODE", "HTML");
+  const botToken =
+    transport === "direct"
+      ? reader.required("TELEGRAM_BOT_TOKEN")
+      : reader.optional("TELEGRAM_BOT_TOKEN");
+  const apiBaseUrl = stripTrailingSlash(
+    reader.str("TELEGRAM_API_BASE_URL", "https://api.telegram.org"),
+  );
+  const pollTimeoutSec = reader.int("TELEGRAM_POLL_TIMEOUT", 30, { min: 1 });
+  const gatewayUrl = stripTrailingSlash(
+    reader.str("TG_GATEWAY_URL", "http://127.0.0.1:4000"),
+  );
+  const gatewayReregisterMs = reader.int("GATEWAY_REREGISTER_MS", 60000, { min: 0 });
+
+  return {
+    transport,
+    chatId,
+    ...(threadId !== undefined ? { threadId } : {}),
+    parseMode,
+    ...(botToken !== undefined ? { botToken } : {}),
+    apiBaseUrl,
+    pollTimeoutSec,
+    gatewayUrl,
+    gatewayReregisterMs,
+  };
+}
+
+function readDiscord(reader: EnvReader): DiscordConfig {
+  return {
+    gatewayUrl: stripTrailingSlash(
+      reader.str("DISCORD_GATEWAY_URL", "http://127.0.0.1:4006"),
+    ),
+    channel: reader.str("DISCORD_CHANNEL", "general"),
+    receive: reader.bool("DISCORD_RECEIVE", true),
+  };
+}
+
+function throwIfErrors(reader: EnvReader): void {
+  if (reader.errors.length > 0) {
+    throw new ConfigError(
+      `Configuración inválida:\n- ${reader.errors.join("\n- ")}`,
+    );
+  }
+}
+
+export function loadConfig(env: Env = process.env): AppConfig {
+  const reader = new EnvReader(env);
+  const platform = reader.enum("PLATFORM", ["telegram", "discord"] as const, "telegram");
+  const common = readCommon(reader);
+
+  if (platform === "discord") {
+    const discord = readDiscord(reader);
+    throwIfErrors(reader);
+    return { ...common, platform, discord };
+  }
+
+  const telegram = readTelegram(reader);
+  throwIfErrors(reader);
+  return { ...common, platform, telegram };
 }

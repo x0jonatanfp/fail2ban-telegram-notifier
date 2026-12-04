@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   formatBatchSummary,
   MAX_JAILS_SHOWN,
-  TELEGRAM_MAX_MESSAGE_LEN,
   type BatchSummaryData,
 } from "../../src/domain/services/batch-summary.ts";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import { getTelegramMessages } from "../../src/infrastructure/telegram/message-format.ts";
 
-const es = getMessages("es");
-const en = getMessages("en");
+const es = getTelegramMessages("es");
+const en = getTelegramMessages("en");
+const TELEGRAM_MAX_MESSAGE_LEN = 4096;
 
 const bans = (jail: string, n: number, base = "1.2.3"): BatchSummaryData["bans"] =>
   Array.from({ length: n }, (_, i) => ({ jail, ip: `${base}.${i + 1}` }));

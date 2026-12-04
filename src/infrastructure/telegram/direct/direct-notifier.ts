@@ -1,10 +1,17 @@
-import type { InlineKeyboardMarkup, SendMessageOptions, SendMessageResult } from "../../../domain/entities/telegram-message.ts";
+import type {
+  MessageKeyboard,
+  SendMessageOptions,
+  SendMessageResult,
+} from "../../../domain/entities/message.ts";
 import type { NotifierPort } from "../../../domain/ports/notifier.ts";
+import { toInlineKeyboard } from "../inline-keyboard.ts";
 
 export interface DirectNotifierOptions {
   token: string;
   apiBaseUrl: string;
+  chatId: string;
   parseMode: string;
+  threadId?: number;
   timeoutMs?: number;
 }
 
@@ -46,26 +53,34 @@ export class DirectNotifier implements NotifierPort {
   }
 
   async sendMessage(
-    chatId: string,
     text: string,
     options?: SendMessageOptions,
   ): Promise<SendMessageResult> {
     const payload: Record<string, unknown> = {
-      chat_id: chatId,
+      chat_id: this.options.chatId,
       text,
-      parse_mode: options?.parseMode ?? this.options.parseMode,
+      parse_mode: this.options.parseMode,
     };
-    if (options?.replyMarkup !== undefined) payload.reply_markup = options.replyMarkup;
-    if (options?.threadId !== undefined) payload.message_thread_id = options.threadId;
+    if (options?.keyboard !== undefined) {
+      payload.reply_markup = toInlineKeyboard(options.keyboard);
+    }
+    if (this.options.threadId !== undefined) {
+      payload.message_thread_id = this.options.threadId;
+    }
 
     const result = (await this.call("sendMessage", payload)) as
       | { message_id?: number }
       | undefined;
-    return result?.message_id !== undefined ? { messageId: result.message_id } : {};
+    return result?.message_id !== undefined
+      ? { messageId: String(result.message_id) }
+      : {};
   }
 
-  async deleteMessage(chatId: string, messageId: number): Promise<void> {
-    await this.call("deleteMessage", { chat_id: chatId, message_id: messageId });
+  async deleteMessage(messageId: string): Promise<void> {
+    await this.call("deleteMessage", {
+      chat_id: this.options.chatId,
+      message_id: Number(messageId),
+    });
   }
 
   async answerCallback(callbackId: string, text = ""): Promise<void> {
@@ -75,15 +90,11 @@ export class DirectNotifier implements NotifierPort {
     });
   }
 
-  async editReplyMarkup(
-    chatId: string,
-    messageId: number,
-    replyMarkup: InlineKeyboardMarkup,
-  ): Promise<void> {
+  async editKeyboard(messageId: string, keyboard: MessageKeyboard): Promise<void> {
     await this.call("editMessageReplyMarkup", {
-      chat_id: chatId,
-      message_id: messageId,
-      reply_markup: replyMarkup,
+      chat_id: this.options.chatId,
+      message_id: Number(messageId),
+      reply_markup: toInlineKeyboard(keyboard),
     });
   }
 }

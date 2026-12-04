@@ -2,7 +2,7 @@ import type { CounterState } from "../domain/entities/counter-state.ts";
 import type { NotifierPort } from "../domain/ports/notifier.ts";
 import type { CounterStorePort } from "../domain/ports/counter-store.ts";
 import type { LoggerPort } from "../domain/ports/logger.ts";
-import type { MessageTemplates } from "../domain/services/message-format.ts";
+import type { MessageTemplates } from "../domain/services/message-templates.ts";
 import { applyReset } from "../domain/services/counter-rules.ts";
 import { formatLocalTime } from "../domain/services/format-time.ts";
 
@@ -11,8 +11,6 @@ export interface ResetCounterDeps {
   counterStore: CounterStorePort;
   messages: MessageTemplates;
   logger: LoggerPort;
-  chatId: string;
-  threadId?: number;
   now: () => Date;
 }
 
@@ -30,18 +28,13 @@ export class ResetCounterUseCase {
     const next = applyReset(previous, at);
     await this.deps.counterStore.save(next);
 
-    await this.deps.notifier.sendMessage(
-      this.deps.chatId,
-      this.deps.messages.resetTitle(),
-      {
-        replyMarkup: this.deps.messages.resetKeyboard({
-          daily: previous.daily,
-          repeatOffenders: previous.repeatOffenders,
-          total: next.total,
-        }),
-        ...(this.deps.threadId !== undefined ? { threadId: this.deps.threadId } : {}),
-      },
-    );
+    await this.deps.notifier.sendMessage(this.deps.messages.resetTitle(), {
+      keyboard: this.deps.messages.resetKeyboard({
+        daily: previous.daily,
+        repeatOffenders: previous.repeatOffenders,
+        total: next.total,
+      }),
+    });
 
     this.deps.logger.info("Contador reiniciado.", {
       daily: next.daily,

@@ -40,9 +40,9 @@ export function normalizeUpdate(raw: unknown): IncomingUpdate | null {
     return {
       kind: "callback",
       chatId,
-      ...(callback.from?.id !== undefined ? { userId: callback.from.id } : {}),
+      ...(callback.from?.id !== undefined ? { userId: String(callback.from.id) } : {}),
       ...(callback.message?.message_id !== undefined
-        ? { messageId: callback.message.message_id }
+        ? { messageId: String(callback.message.message_id) }
         : {}),
       ...(callback.id !== undefined ? { callbackId: callback.id } : {}),
       ...(callback.data !== undefined ? { callbackData: callback.data } : {}),
@@ -56,10 +56,12 @@ export function normalizeUpdate(raw: unknown): IncomingUpdate | null {
     return {
       kind: "message",
       chatId,
-      ...(message.from?.id !== undefined ? { userId: message.from.id } : {}),
-      ...(message.message_id !== undefined ? { messageId: message.message_id } : {}),
+      ...(message.from?.id !== undefined ? { userId: String(message.from.id) } : {}),
+      ...(message.message_id !== undefined
+        ? { messageId: String(message.message_id) }
+        : {}),
       ...(message.message_thread_id !== undefined
-        ? { threadId: message.message_thread_id }
+        ? { threadId: String(message.message_thread_id) }
         : {}),
       ...(message.text !== undefined ? { text: message.text } : {}),
     };

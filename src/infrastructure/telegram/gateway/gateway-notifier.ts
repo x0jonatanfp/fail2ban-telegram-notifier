@@ -1,8 +1,14 @@
-import type { InlineKeyboardMarkup, SendMessageOptions, SendMessageResult } from "../../../domain/entities/telegram-message.ts";
+import type {
+  MessageKeyboard,
+  SendMessageOptions,
+  SendMessageResult,
+} from "../../../domain/entities/message.ts";
 import type { NotifierPort } from "../../../domain/ports/notifier.ts";
+import { toInlineKeyboard } from "../inline-keyboard.ts";
 
 export interface GatewayNotifierOptions {
   gatewayUrl: string;
+  chatId: string;
   parseMode: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
@@ -46,39 +52,39 @@ export class GatewayNotifier implements NotifierPort {
   }
 
   async sendMessage(
-    chatId: string,
     text: string,
     options?: SendMessageOptions,
   ): Promise<SendMessageResult> {
     const payload: Record<string, unknown> = {
-      chat_id: chatId,
+      chat_id: this.options.chatId,
       text,
-      parse_mode: options?.parseMode ?? this.options.parseMode,
+      parse_mode: this.options.parseMode,
     };
-    if (options?.replyMarkup !== undefined) payload.reply_markup = options.replyMarkup;
+    if (options?.keyboard !== undefined) {
+      payload.reply_markup = toInlineKeyboard(options.keyboard);
+    }
 
     const json = await this.post("/api/send", payload);
     const messageId = json.result?.messageId;
-    return messageId !== undefined ? { messageId } : {};
+    return messageId !== undefined ? { messageId: String(messageId) } : {};
   }
 
-  async deleteMessage(chatId: string, messageId: number): Promise<void> {
-    await this.post("/api/delete-message", { chat_id: chatId, message_id: messageId });
+  async deleteMessage(messageId: string): Promise<void> {
+    await this.post("/api/delete-message", {
+      chat_id: this.options.chatId,
+      message_id: Number(messageId),
+    });
   }
 
   async answerCallback(callbackId: string, text = ""): Promise<void> {
     await this.post("/api/answer-callback", { callback_id: callbackId, text });
   }
 
-  async editReplyMarkup(
-    chatId: string,
-    messageId: number,
-    replyMarkup: InlineKeyboardMarkup,
-  ): Promise<void> {
+  async editKeyboard(messageId: string, keyboard: MessageKeyboard): Promise<void> {
     await this.post("/api/edit-reply-markup", {
-      chat_id: chatId,
-      message_id: messageId,
-      reply_markup: replyMarkup,
+      chat_id: this.options.chatId,
+      message_id: Number(messageId),
+      reply_markup: toInlineKeyboard(keyboard),
     });
   }
 }

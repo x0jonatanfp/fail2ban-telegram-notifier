@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DailyResetScheduler, nextMidnight } from "../../src/application/daily-reset.ts";
 import { ResetCounterUseCase } from "../../src/application/reset-counter.ts";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import { getTelegramMessages } from "../../src/infrastructure/telegram/message-format.ts";
 import type { NotifierPort } from "../../src/domain/ports/notifier.ts";
 import { createTestLogger, FakeNotifier, InMemoryCounterStore } from "../test/helpers.ts";
 
@@ -29,9 +29,8 @@ describe("DailyResetScheduler", () => {
     const resetCounter = new ResetCounterUseCase({
       notifier,
       counterStore,
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       now: () => new Date(2026, 9, 11, 0, 0, 0),
     });
 
@@ -78,14 +77,13 @@ describe("DailyResetScheduler", () => {
       },
       deleteMessage: async () => undefined,
       answerCallback: async () => undefined,
-      editReplyMarkup: async () => undefined,
+      editKeyboard: async () => undefined,
     };
     const resetCounter = new ResetCounterUseCase({
       notifier: failingNotifier,
       counterStore: new InMemoryCounterStore(),
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       now: () => new Date(2026, 9, 11, 0, 0, 0),
     });
 
@@ -124,9 +122,8 @@ describe("DailyResetScheduler", () => {
     const resetCounter = new ResetCounterUseCase({
       notifier,
       counterStore,
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       now: () => new Date(2026, 9, 11, 0, 0, 0),
     });
     const originalExecute = resetCounter.execute.bind(resetCounter);
@@ -169,9 +166,8 @@ describe("DailyResetScheduler", () => {
     const resetCounter = new ResetCounterUseCase({
       notifier: new FakeNotifier(),
       counterStore,
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       now: () => new Date(2026, 9, 11, 0, 0, 0),
     });
     const scheduled: Array<() => void> = [];
@@ -203,9 +199,8 @@ describe("DailyResetScheduler", () => {
     const resetCounter = new ResetCounterUseCase({
       notifier: new FakeNotifier(),
       counterStore: new InMemoryCounterStore(),
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       now: () => new Date(),
     });
     const scheduler = new DailyResetScheduler({
@@ -221,9 +216,8 @@ describe("DailyResetScheduler", () => {
     const resetCounter = new ResetCounterUseCase({
       notifier: new FakeNotifier(),
       counterStore: new InMemoryCounterStore(),
-      messages: getMessages("es"),
+      messages: getTelegramMessages("es"),
       logger: createTestLogger(),
-      chatId: "CHAT",
       now: () => new Date(),
     });
     const scheduler = new DailyResetScheduler({

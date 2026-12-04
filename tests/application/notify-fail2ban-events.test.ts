@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { NotifyFail2banEventsUseCase } from "../../src/application/notify-fail2ban-events.ts";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import { getTelegramMessages } from "../../src/infrastructure/telegram/message-format.ts";
 import {
   createTestLogger,
   FakeNotifier,
@@ -16,9 +16,8 @@ function build(overrides: Partial<ConstructorParameters<typeof NotifyFail2banEve
   const useCase = new NotifyFail2banEventsUseCase({
     notifier,
     counterStore,
-    messages: getMessages("es"),
+    messages: getTelegramMessages("es"),
     logger,
-    chatId: "CHAT",
     repeatOffenderJails: new Set(["recidive"]),
     ignoreJails: new Set(),
     ignoreIps: new Set(),
@@ -156,9 +155,8 @@ describe("NotifyFail2banEventsUseCase", () => {
     expect(ctx.logger.messagesOf("error")).toContain("Error enviando mensaje de ban.");
   });
 
-  it("pasa el threadId al notifier", async () => {
-    const custom = build({ threadId: 99 });
-    await custom.useCase.handle({ kind: "line", raw: banLine("1.2.3.4") });
-    expect(custom.notifier.sent[0]?.options?.threadId).toBe(99);
+  it("el aviso no lleva teclado ni destino: lo pone el adaptador", async () => {
+    await ctx.useCase.handle({ kind: "line", raw: banLine("1.2.3.4") });
+    expect(ctx.notifier.sent[0]?.options).toBeUndefined();
   });
 });

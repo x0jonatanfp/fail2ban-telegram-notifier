@@ -9,10 +9,10 @@ import {
 import type { LoggerPort, LogLevel, LogMeta } from "../../src/domain/ports/logger.ts";
 import type { NotifierPort } from "../../src/domain/ports/notifier.ts";
 import type {
-  InlineKeyboardMarkup,
+  MessageKeyboard,
   SendMessageOptions,
   SendMessageResult,
-} from "../../src/domain/entities/telegram-message.ts";
+} from "../../src/domain/entities/message.ts";
 import type { CounterStorePort } from "../../src/domain/ports/counter-store.ts";
 import type { CounterState } from "../../src/domain/entities/counter-state.ts";
 import { emptyCounterState } from "../../src/domain/entities/counter-state.ts";
@@ -46,14 +46,12 @@ export function createTestLogger(): TestLogger {
 }
 
 export interface SentMessage {
-  chatId: string;
   text: string;
   options?: SendMessageOptions;
 }
 
 export interface DeletedMessage {
-  chatId: string;
-  messageId: number;
+  messageId: string;
 }
 
 export interface AnsweredCallback {
@@ -65,34 +63,29 @@ export class FakeNotifier implements NotifierPort {
   sent: SentMessage[] = [];
   deleted: DeletedMessage[] = [];
   answered: AnsweredCallback[] = [];
-  edited: Array<{ chatId: string; messageId: number; replyMarkup: InlineKeyboardMarkup }> = [];
+  edited: Array<{ messageId: string; keyboard: MessageKeyboard }> = [];
   nextMessageId = 1000;
 
   async sendMessage(
-    chatId: string,
     text: string,
     options?: SendMessageOptions,
   ): Promise<SendMessageResult> {
-    this.sent.push(options !== undefined ? { chatId, text, options } : { chatId, text });
-    const messageId = this.nextMessageId;
+    this.sent.push(options !== undefined ? { text, options } : { text });
+    const messageId = String(this.nextMessageId);
     this.nextMessageId += 1;
     return { messageId };
   }
 
-  async deleteMessage(chatId: string, messageId: number): Promise<void> {
-    this.deleted.push({ chatId, messageId });
+  async deleteMessage(messageId: string): Promise<void> {
+    this.deleted.push({ messageId });
   }
 
   async answerCallback(callbackId: string, text?: string): Promise<void> {
     this.answered.push(text !== undefined ? { callbackId, text } : { callbackId });
   }
 
-  async editReplyMarkup(
-    chatId: string,
-    messageId: number,
-    replyMarkup: InlineKeyboardMarkup,
-  ): Promise<void> {
-    this.edited.push({ chatId, messageId, replyMarkup });
+  async editKeyboard(messageId: string, keyboard: MessageKeyboard): Promise<void> {
+    this.edited.push({ messageId, keyboard });
   }
 }
 

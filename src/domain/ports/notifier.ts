@@ -1,23 +1,15 @@
 import type {
-  InlineKeyboardMarkup,
+  MessageKeyboard,
   SendMessageOptions,
   SendMessageResult,
-} from "../entities/telegram-message.ts";
+} from "../entities/message.ts";
 
 export interface NotifierPort {
-  sendMessage(
-    chatId: string,
-    text: string,
-    options?: SendMessageOptions,
-  ): Promise<SendMessageResult>;
+  sendMessage(text: string, options?: SendMessageOptions): Promise<SendMessageResult>;
 
-  deleteMessage(chatId: string, messageId: number): Promise<void>;
+  deleteMessage(messageId: string): Promise<void>;
 
   answerCallback(callbackId: string, text?: string): Promise<void>;
 
-  editReplyMarkup(
-    chatId: string,
-    messageId: number,
-    replyMarkup: InlineKeyboardMarkup,
-  ): Promise<void>;
+  editKeyboard(messageId: string, keyboard: MessageKeyboard): Promise<void>;
 }

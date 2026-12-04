@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NotifyFail2banEventsUseCase } from "../../src/application/notify-fail2ban-events.ts";
-import { getMessages } from "../../src/domain/services/message-format.ts";
+import { getTelegramMessages } from "../../src/infrastructure/telegram/message-format.ts";
+import { getDiscordMessages } from "../../src/infrastructure/discord/message-format.ts";
 import { createTestLogger, FakeNotifier, InMemoryCounterStore } from "../test/helpers.ts";
 
 type Deps = ConstructorParameters<typeof NotifyFail2banEventsUseCase>[0];
@@ -15,9 +16,8 @@ function buildBatch(overrides: Partial<Deps> = {}) {
   const useCase = new NotifyFail2banEventsUseCase({
     notifier,
     counterStore,
-    messages: getMessages("es"),
+    messages: getTelegramMessages("es"),
     logger,
-    chatId: "CHAT",
     repeatOffenderJails: new Set(["recidive"]),
     ignoreJails: new Set(),
     ignoreIps: new Set(),
@@ -348,10 +348,25 @@ describe("NotifyFail2banEventsUseCase (batch)", () => {
     ctx.useCase.stop();
   });
 
-  it("pasa el threadId al resumen", async () => {
-    const ctx = buildBatch({ threadId: 99 });
+  it("el resumen va sin teclado: el destino lo pone el adaptador", async () => {
+    const ctx = buildBatch();
     await ctx.useCase.handle({ kind: "line", raw: banLine("1.2.3.4") });
     await ctx.useCase.flush();
-    expect(ctx.notifier.sent[0]?.options?.threadId).toBe(99);
+    expect(ctx.notifier.sent[0]?.options).toBeUndefined();
+  });
+
+  it("un resumen de Discord usa el límite de 2000 caracteres", async () => {
+    const ctx = buildBatch({ messages: getDiscordMessages("es"), batchShowIps: true });
+    for (let index = 0; index < 200; index += 1) {
+      await ctx.useCase.handle({ kind: "line", raw: banLine(`10.9.9.${index + 1}`) });
+    }
+    await ctx.useCase.flush();
+
+    expect(ctx.notifier.sent.length).toBeGreaterThan(1);
+    for (const sent of ctx.notifier.sent) {
+      expect(sent.text.length).toBeLessThanOrEqual(2000);
+    }
+    const joined = ctx.notifier.sent.map((sent) => sent.text).join("\n");
+    expect(joined.match(/\|\|10\.9\.9\./g)).toHaveLength(200);
   });
 });

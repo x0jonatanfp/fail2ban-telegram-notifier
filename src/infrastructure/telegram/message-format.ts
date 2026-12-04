@@ -1,43 +1,10 @@
-import type { CounterState } from "../entities/counter-state.ts";
-import type { InlineKeyboardMarkup } from "../entities/telegram-message.ts";
+import type { MessageKeyboard } from "../../domain/entities/message.ts";
+import type {
+  MessageLang,
+  MessageTemplates,
+} from "../../domain/services/message-templates.ts";
 
-export type MessageLang = "es" | "en";
-
-export interface ChatIdInput {
-  userId?: number;
-  chatId: string;
-  threadId?: number;
-}
-
-export interface ResetKeyboardValues {
-  daily: number;
-  repeatOffenders: number;
-  total: number;
-}
-
-export interface MessageTemplates {
-  ban(ip: string, jail: string): string;
-  repeatOffenderBan(ip: string, jail: string): string;
-  unban(ip: string, jail: string): string;
-  logRotationSize(): string;
-  logRotationInode(): string;
-  configTitle(): string;
-  configKeyboard(): InlineKeyboardMarkup;
-  counterTitle(): string;
-  counterKeyboard(state: CounterState): InlineKeyboardMarkup;
-  resetTitle(): string;
-  resetKeyboard(values: ResetKeyboardValues): InlineKeyboardMarkup;
-  chatIds(input: ChatIdInput): string;
-  start(): string;
-  help(): string;
-  batchTitle(): string;
-  batchBans(count: number, breakdown: string): string;
-  batchUnbans(count: number): string;
-  batchOther(total: number): string;
-  batchJailCount(jail: string, count: number): string;
-  batchJailIps(jail: string, count: number, ips: string): string;
-  batchSpoilerIp(ip: string): string;
-}
+export const TELEGRAM_MAX_MESSAGE_LEN = 4096;
 
 function displayLast(last: string | null): string {
   return last ?? "-";
@@ -51,34 +18,33 @@ function counterRows(
   total: number,
   last: string | null,
   labels: { daily: string; repeatOffenders: string; total: string; last: string },
-): InlineKeyboardMarkup {
+): MessageKeyboard {
   return {
-    inline_keyboard: [
-      [{ text: `${labels.daily}: ${daily}`, callback_data: NOOP }],
-      [{ text: `${labels.repeatOffenders}: ${repeatOffenders}`, callback_data: NOOP }],
-      [{ text: `${labels.total}: ${total}`, callback_data: NOOP }],
-      [{ text: `${labels.last}: ${displayLast(last)}`, callback_data: NOOP }],
+    rows: [
+      [{ label: `${labels.daily}: ${daily}`, id: NOOP }],
+      [{ label: `${labels.repeatOffenders}: ${repeatOffenders}`, id: NOOP }],
+      [{ label: `${labels.total}: ${total}`, id: NOOP }],
+      [{ label: `${labels.last}: ${displayLast(last)}`, id: NOOP }],
     ],
   };
 }
 
 const es: MessageTemplates = {
+  maxMessageLength: TELEGRAM_MAX_MESSAGE_LEN,
   ban: (ip, jail) =>
     `🔒 IP <span class="tg-spoiler">${ip}</span> ha sido <b>bloqueada</b> por <b><i>${jail}</i></b>.`,
   repeatOffenderBan: (ip, jail) =>
     `🚫 IP <span class="tg-spoiler">${ip}</span> <b>reincidente</b>: bloqueada por <i>${jail}</i>.`,
   unban: (ip, jail) =>
     `🌐 IP <span class="tg-spoiler">${ip}</span> ha sido <b>desbloqueada</b> por <i>${jail}</i>.`,
-  logRotationSize: () =>
-    "<b>🔄 Rotación de log detectada, reabriendo...</b>",
-  logRotationInode: () =>
-    "<b>📂 Reemplazo de log detectado, reabriendo...</b>",
+  logRotationSize: () => "<b>🔄 Rotación de log detectada, reabriendo...</b>",
+  logRotationInode: () => "<b>📂 Reemplazo de log detectado, reabriendo...</b>",
   configTitle: () => "🛠️ <b>Configuración F2B</b>",
   configKeyboard: () => ({
-    inline_keyboard: [
+    rows: [
       [
-        { text: "📊 ¡Mostrar valores!", callback_data: "show_counter" },
-        { text: "⚠️ ¡No tocar!", callback_data: "not_touch" },
+        { label: "📊 ¡Mostrar valores!", id: "show_counter" },
+        { label: "⚠️ ¡No tocar!", id: "not_touch" },
       ],
     ],
   }),
@@ -92,10 +58,10 @@ const es: MessageTemplates = {
     }),
   resetTitle: () => "<b>🔄 ¡CONTADOR REINICIADO!</b>",
   resetKeyboard: (values) => ({
-    inline_keyboard: [
-      [{ text: `📊 Diarios: ${values.daily}`, callback_data: NOOP }],
-      [{ text: `🚫 Reincidentes: ${values.repeatOffenders}`, callback_data: NOOP }],
-      [{ text: `🔒 Totales: ${values.total}`, callback_data: NOOP }],
+    rows: [
+      [{ label: `📊 Diarios: ${values.daily}`, id: NOOP }],
+      [{ label: `🚫 Reincidentes: ${values.repeatOffenders}`, id: NOOP }],
+      [{ label: `🔒 Totales: ${values.total}`, id: NOOP }],
     ],
   }),
   chatIds: (input) => {
@@ -129,6 +95,7 @@ const es: MessageTemplates = {
 };
 
 const en: MessageTemplates = {
+  maxMessageLength: TELEGRAM_MAX_MESSAGE_LEN,
   ban: (ip, jail) =>
     `🔒 IP <span class="tg-spoiler">${ip}</span> has been <b>banned</b> by <b><i>${jail}</i></b>.`,
   repeatOffenderBan: (ip, jail) =>
@@ -139,10 +106,10 @@ const en: MessageTemplates = {
   logRotationInode: () => "<b>📂 Log file replaced, reopening...</b>",
   configTitle: () => "🛠️ <b>F2B settings</b>",
   configKeyboard: () => ({
-    inline_keyboard: [
+    rows: [
       [
-        { text: "📊 Show values!", callback_data: "show_counter" },
-        { text: "⚠️ Don't touch!", callback_data: "not_touch" },
+        { label: "📊 Show values!", id: "show_counter" },
+        { label: "⚠️ Don't touch!", id: "not_touch" },
       ],
     ],
   }),
@@ -156,10 +123,10 @@ const en: MessageTemplates = {
     }),
   resetTitle: () => "<b>🔄 COUNTER RESET!</b>",
   resetKeyboard: (values) => ({
-    inline_keyboard: [
-      [{ text: `📈 Daily: ${values.daily}`, callback_data: NOOP }],
-      [{ text: `🚫 Reoffenders: ${values.repeatOffenders}`, callback_data: NOOP }],
-      [{ text: `🔒 Total: ${values.total}`, callback_data: NOOP }],
+    rows: [
+      [{ label: `📈 Daily: ${values.daily}`, id: NOOP }],
+      [{ label: `🚫 Reoffenders: ${values.repeatOffenders}`, id: NOOP }],
+      [{ label: `🔒 Total: ${values.total}`, id: NOOP }],
     ],
   }),
   chatIds: (input) => {
@@ -194,6 +161,6 @@ const en: MessageTemplates = {
 
 const TEMPLATES: Record<MessageLang, MessageTemplates> = { es, en };
 
-export function getMessages(lang: MessageLang): MessageTemplates {
+export function getTelegramMessages(lang: MessageLang): MessageTemplates {
   return TEMPLATES[lang];
 }

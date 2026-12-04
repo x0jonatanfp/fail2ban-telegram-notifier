@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeUpdate } from "../../src/infrastructure/telegram/normalize-update.ts";
 
 describe("normalizeUpdate", () => {
-  it("normaliza un mensaje", () => {
+  it("normaliza un mensaje con los ids como string", () => {
     const update = {
       update_id: 1,
       message: {
@@ -16,9 +16,9 @@ describe("normalizeUpdate", () => {
     expect(normalizeUpdate(update)).toEqual({
       kind: "message",
       chatId: "-100123",
-      userId: 42,
-      messageId: 10,
-      threadId: 7,
+      userId: "42",
+      messageId: "10",
+      threadId: "7",
       text: "/f2b",
     });
   });
@@ -35,8 +35,8 @@ describe("normalizeUpdate", () => {
     expect(normalizeUpdate(update)).toEqual({
       kind: "callback",
       chatId: "-100123",
-      userId: 42,
-      messageId: 11,
+      userId: "42",
+      messageId: "11",
       callbackId: "cb-9",
       callbackData: "show_counter",
     });

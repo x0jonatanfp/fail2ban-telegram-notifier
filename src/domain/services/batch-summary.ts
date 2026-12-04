@@ -1,4 +1,4 @@
-import type { MessageTemplates } from "./message-format.ts";
+import type { MessageTemplates } from "./message-templates.ts";
 
 export interface BatchRecordedEvent {
   ip: string;
@@ -13,8 +13,6 @@ export interface BatchSummaryData {
   showIps: boolean;
   unbanMode: NotifyUnbansMode;
 }
-
-export const TELEGRAM_MAX_MESSAGE_LEN = 4096;
 
 export const MAX_JAILS_SHOWN = 8;
 
@@ -36,14 +34,14 @@ function groupByJail(events: BatchRecordedEvent[]): JailGroup[] {
 }
 
 function splitJailBlock(block: string, jail: string, count: number, spoilerIps: string[], messages: MessageTemplates): string[] {
-  if (block.length <= TELEGRAM_MAX_MESSAGE_LEN) return [block];
+  if (block.length <= messages.maxMessageLength) return [block];
   const parts: string[] = [];
   let current: string[] = [];
   const prefixLen = messages.batchJailIps(jail, count, "").length;
   let currentLen = prefixLen;
   for (const spoiler of spoilerIps) {
     const extra = (current.length === 0 ? 0 : 2) + spoiler.length;
-    if (current.length > 0 && currentLen + extra > TELEGRAM_MAX_MESSAGE_LEN) {
+    if (current.length > 0 && currentLen + extra > messages.maxMessageLength) {
       parts.push(messages.batchJailIps(jail, count, current.join(", ")));
       current = [];
       currentLen = prefixLen;
@@ -118,7 +116,7 @@ export function formatBatchSummary(data: BatchSummaryData, messages: MessageTemp
   let current = "";
   for (const block of blocks) {
     const candidate = current === "" ? block : `${current}${separator}${block}`;
-    if (candidate.length <= TELEGRAM_MAX_MESSAGE_LEN) {
+    if (candidate.length <= messages.maxMessageLength) {
       current = candidate;
     } else if (current === "") {
       current = block;
