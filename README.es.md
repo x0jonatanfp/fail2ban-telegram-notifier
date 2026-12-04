@@ -1,6 +1,6 @@
 <div align="center">
 
-# fail2ban-telegram-notifier
+# fail2ban-notifier
 
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Node Version](https://img.shields.io/badge/node-%3E%3D22.18-blue)]()
@@ -43,8 +43,8 @@
 ## Inicio rápido
 
 ```bash
-git clone https://github.com/x0jonatanfp/fail2ban-telegram-notifier.git
-cd fail2ban-telegram-notifier
+git clone https://github.com/x0jonatanfp/fail2ban-notifier.git
+cd fail2ban-notifier
 pnpm install
 
 cp .env.example .env
@@ -254,31 +254,31 @@ El contador se actualiza UNA vez por resumen enviado con éxito, con todos sus b
 
 ## Despliegue (systemd)
 
-1. Compila y copia el proyecto a `/opt/fail2ban-telegram-notifier`:
+1. Compila y copia el proyecto a `/opt/fail2ban-notifier`:
 
    ```bash
    pnpm install
    pnpm build
-   sudo cp -r . /opt/fail2ban-telegram-notifier
+   sudo cp -r . /opt/fail2ban-notifier
    ```
 
    El `dist/index.js` compilado es un único bundle autocontenido: en ejecución **no** necesita `node_modules`.
 
-2. Crea `/etc/fail2ban-telegram-notifier.env` a partir de `.env.example` y protégelo (contiene tu token):
+2. Crea `/etc/fail2ban-notifier.env` a partir de `.env.example` y protégelo (contiene tu token):
 
    ```bash
-   sudo install -m 600 /dev/null /etc/fail2ban-telegram-notifier.env
-   sudo editor /etc/fail2ban-telegram-notifier.env
+   sudo install -m 600 /dev/null /etc/fail2ban-notifier.env
+   sudo editor /etc/fail2ban-notifier.env
    ```
 
 3. Instala la unidad de ejemplo (sustituye `YOUR_USER`) y actívala:
 
    ```bash
-   sudo cp deploy/f2b.service.example /etc/systemd/system/fail2ban-telegram-notifier.service
-   sudo editor /etc/systemd/system/fail2ban-telegram-notifier.service
+   sudo cp deploy/f2b.service.example /etc/systemd/system/fail2ban-notifier.service
+   sudo editor /etc/systemd/system/fail2ban-notifier.service
    sudo systemctl daemon-reload
-   sudo systemctl enable --now fail2ban-telegram-notifier
-   journalctl -u fail2ban-telegram-notifier -f
+   sudo systemctl enable --now fail2ban-notifier
+   journalctl -u fail2ban-notifier -f
    ```
 
    Si inyectas los secretos con tu propia herramienta, sustituye `EnvironmentFile` por tu mecanismo — el proceso solo necesita las variables de entorno descritas arriba.

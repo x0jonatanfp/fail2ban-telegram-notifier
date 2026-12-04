@@ -1,8 +1,8 @@
 {
-  "name": "fail2ban-telegram-notifier",
+  "name": "fail2ban-notifier",
   "version": "2.1.0",
   "private": true,
-  "description": "Get fail2ban bans and unbans in Telegram in real time (Bot API or a local tg-gateway). Zero runtime dependencies.",
+  "description": "Get fail2ban bans and unbans in Telegram or Discord in real time (Telegram Bot API, a local tg-gateway or a local discord-gateway). Zero runtime dependencies.",
   "keywords": [
     "fail2ban",
     "telegram",
@@ -20,11 +20,11 @@
   "author": "x0jonatanfp",
   "repository": {
     "type": "git",
-    "url": "https://github.com/x0jonatanfp/fail2ban-telegram-notifier.git"
+    "url": "https://github.com/x0jonatanfp/fail2ban-notifier.git"
   },
-  "homepage": "https://github.com/x0jonatanfp/fail2ban-telegram-notifier#readme",
+  "homepage": "https://github.com/x0jonatanfp/fail2ban-notifier#readme",
   "bugs": {
-    "url": "https://github.com/x0jonatanfp/fail2ban-telegram-notifier/issues"
+    "url": "https://github.com/x0jonatanfp/fail2ban-notifier/issues"
   },
   "engines": {
     "node": ">=22.18.0"

@@ -1,14 +1,14 @@
 [Unit]
-Description=fail2ban → Telegram notifier
+Description=fail2ban → Telegram or Discord notifier
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=YOUR_USER
-WorkingDirectory=/opt/fail2ban-telegram-notifier
-EnvironmentFile=/etc/fail2ban-telegram-notifier.env
-ExecStart=/usr/bin/node /opt/fail2ban-telegram-notifier/dist/index.js
+WorkingDirectory=/opt/fail2ban-notifier
+EnvironmentFile=/etc/fail2ban-notifier.env
+ExecStart=/usr/bin/node /opt/fail2ban-notifier/dist/index.js
 Restart=always
 RestartSec=5
 UMask=0077
