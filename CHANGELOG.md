@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.1.0](https://github.com/x0jonatanfp/fail2ban-telegram-notifier/compare/v2.0.0...v2.1.0) (2026-12-04)
+
+### Features
+
+* Discord como plataforma, junto a Telegram ([09f804b](https://github.com/x0jonatanfp/fail2ban-telegram-notifier/commit/09f804b5e1a65d493864dde5e9758ca7d1b159ae))
+
 ## [2.0.0](https://github.com/x0jonatanfp/fail2ban-telegram-notifier/compare/v1.2.1...v2.0.0) (2026-11-21)
 
 ### ⚠ BREAKING CHANGES
